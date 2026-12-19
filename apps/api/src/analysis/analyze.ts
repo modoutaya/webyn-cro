@@ -1,0 +1,114 @@
+import type { AnalysisResult, ErrorCode } from "@webyn-cro/shared";
+import { CaptureError, type PageSnapshot } from "../capture/capture";
+import { LlmError, type GenerateSuggestions } from "../llm/openai";
+
+/** HTTP status returned for each error code. */
+const HTTP_STATUS: Record<ErrorCode, number> = {
+  INVALID_URL: 400,
+  CAPTURE_FAILED: 502,
+  TIMEOUT: 504,
+  EMPTY_PAGE: 422,
+  LLM_REFUSED: 502,
+  LLM_INCOMPLETE: 502,
+  LLM_ERROR: 502,
+  CONFIG_ERROR: 503,
+  BUSY: 429,
+  BAD_REQUEST: 400,
+  INTERNAL_ERROR: 500,
+};
+
+export class AnalysisError extends Error {
+  readonly httpStatus: number;
+
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "AnalysisError";
+    this.httpStatus = HTTP_STATUS[code];
+  }
+}
+
+export type AnalyzeDeps = {
+  capture: (url: string) => Promise<PageSnapshot>;
+  generate: GenerateSuggestions;
+  now?: () => number;
+};
+
+export type AnalyzeUrl = (url: string) => Promise<AnalysisResult>;
+
+/** Walking skeleton pipeline: capture the page, then one LLM call. */
+export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
+  const now = deps.now ?? Date.now;
+
+  return async (url) => {
+    const started = now();
+
+    let snapshot: PageSnapshot;
+    try {
+      snapshot = await deps.capture(url);
+    } catch (error) {
+      if (error instanceof CaptureError) {
+        throw new AnalysisError(error.code, error.message, { cause: error });
+      }
+      throw error;
+    }
+    const captured = now();
+
+    if (snapshot.blocks.length === 0) {
+      throw new AnalysisError("EMPTY_PAGE", "No visible text found on the page");
+    }
+
+    let generation;
+    try {
+      generation = await deps.generate(snapshot);
+    } catch (error) {
+      if (error instanceof LlmError || error instanceof AnalysisError) {
+        throw new AnalysisError(error.code, error.message, { cause: error });
+      }
+      throw error;
+    }
+    const finished = now();
+
+    return {
+      page: {
+        requestedUrl: snapshot.requestedUrl,
+        finalUrl: snapshot.finalUrl,
+        title: snapshot.title,
+        blockCount: snapshot.blocks.length,
+        truncated: snapshot.truncated,
+      },
+      suggestions: generation.suggestions,
+      rejected: generation.rejected,
+      meta: {
+        model: generation.model,
+        durationMs: finished - started,
+        captureMs: captured - started,
+        llmMs: finished - captured,
+        inputTokens: generation.usage?.inputTokens ?? null,
+        outputTokens: generation.usage?.outputTokens ?? null,
+      },
+    };
+  };
+}
+
+/**
+ * Caps the number of analyses running at once (each one launches a full Chromium).
+ * Extra requests are rejected immediately with BUSY rather than queued.
+ */
+export function limitConcurrency(analyze: AnalyzeUrl, maxConcurrent: number): AnalyzeUrl {
+  let running = 0;
+  return async (url) => {
+    if (running >= maxConcurrent) {
+      throw new AnalysisError("BUSY", `${running} analyses already running`);
+    }
+    running += 1;
+    try {
+      return await analyze(url);
+    } finally {
+      running -= 1;
+    }
+  };
+}

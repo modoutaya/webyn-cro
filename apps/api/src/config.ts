@@ -15,6 +15,14 @@ const Env = z.object({
   LLM_MODEL_VERIFIER: z.string().optional(),
   LLM_MODEL_FAST: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
+  /** Upper bound on generated tokens per LLM call (caps cost and latency). */
+  LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(16_000),
+  /** Per-request timeout of the LLM client (the SDK default is 10 minutes). */
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  /** Retries of the LLM client on transient errors (the SDK default is 2). */
+  LLM_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(1),
+  /** Analyses running at once; each one launches a Chromium. */
+  MAX_CONCURRENT_ANALYSES: z.coerce.number().int().positive().default(2),
 });
 
 export type Config = z.infer<typeof Env>;

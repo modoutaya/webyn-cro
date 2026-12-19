@@ -1,0 +1,71 @@
+import { z } from "zod";
+import { SuggestionDraft } from "./suggestion";
+
+/**
+ * Body of POST /analyses. Only http(s) URLs without credentials are accepted; the URL is
+ * trimmed and normalized (e.g. stray newlines removed) before use.
+ */
+export const AnalyzeRequest = z.object({
+  url: z
+    .string()
+    .trim()
+    .pipe(z.url({ protocol: /^https?$/ }))
+    .refine((value) => {
+      // Zod 4 still runs this check after a failed URL check: leave that case to the URL error.
+      if (!URL.canParse(value)) return true;
+      const url = new URL(value);
+      return url.username === "" && url.password === "";
+    }, "URL must not contain credentials")
+    .transform((value) => new URL(value).href),
+});
+export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;
+
+/** Successful response of POST /analyses. */
+export const AnalysisResult = z.object({
+  page: z.object({
+    requestedUrl: z.string(),
+    finalUrl: z.string(),
+    title: z.string(),
+    blockCount: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+  }),
+  suggestions: z.array(SuggestionDraft),
+  /** Suggestions dropped by code checks after generation, with the reason. */
+  rejected: z.array(z.object({ id: z.string(), reason: z.string() })),
+  meta: z.object({
+    model: z.string(),
+    durationMs: z.number().nonnegative(),
+    captureMs: z.number().nonnegative(),
+    llmMs: z.number().nonnegative(),
+    inputTokens: z.number().int().nonnegative().nullable(),
+    outputTokens: z.number().int().nonnegative().nullable(),
+  }),
+});
+export type AnalysisResult = z.infer<typeof AnalysisResult>;
+
+export const ErrorCode = z.enum([
+  "INVALID_URL",
+  "CAPTURE_FAILED",
+  "TIMEOUT",
+  "EMPTY_PAGE",
+  "LLM_REFUSED",
+  "LLM_INCOMPLETE",
+  "LLM_ERROR",
+  "CONFIG_ERROR",
+  "BUSY",
+  "BAD_REQUEST",
+  "INTERNAL_ERROR",
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+/**
+ * Error response of the API. `message` is a generic English description that never contains
+ * internal details (those are logged server-side); the UI maps `code` to user copy.
+ */
+export const ApiError = z.object({
+  error: z.object({
+    code: ErrorCode,
+    message: z.string(),
+  }),
+});
+export type ApiError = z.infer<typeof ApiError>;

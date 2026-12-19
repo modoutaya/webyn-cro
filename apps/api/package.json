@@ -12,6 +12,7 @@
   "dependencies": {
     "@webyn-cro/shared": "workspace:*",
     "fastify": "^5.12.10",
+    "openai": "^7.80.0",
     "playwright": "1.66.1",
     "zod": "^4.6.7"
   },
