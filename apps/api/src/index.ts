@@ -1,8 +1,9 @@
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
+import { createDefaultAnalyzer } from "./wiring";
 
 const config = loadConfig();
-const app = buildApp(config);
+const app = buildApp(config, { analyze: createDefaultAnalyzer(config) });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");

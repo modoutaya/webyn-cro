@@ -6,6 +6,18 @@ import { z } from "zod";
  * See docs/architecture.md, section "Schéma d'une suggestion".
  */
 
+/**
+ * Maximum lengths, checked in code after generation. They are deliberately NOT part of the
+ * schema sent to the model: in OpenAI strict mode a maxLength cuts generation mid-word.
+ */
+export const TEXT_LIMITS = {
+  quote: 300,
+  label: 120,
+  problem: 400,
+  rationale: 500,
+  howToMeasure: 400,
+} as const;
+
 /** PageModel element ID: e1, e2, … */
 export const ElementId = z.string().regex(/^e\d+$/);
 /** PageModel section ID: s1, s2, … */
@@ -17,7 +29,7 @@ export type Level = z.infer<typeof Level>;
 /** A piece of evidence: a page element and an exact quote of its visible text. */
 export const Evidence = z.object({
   elementId: ElementId,
-  quote: z.string().min(1).max(300),
+  quote: z.string().min(1).max(TEXT_LIMITS.quote),
 });
 export type Evidence = z.infer<typeof Evidence>;
 
@@ -62,13 +74,13 @@ export const SuggestionDraft = z.object({
   element: z.object({
     id: ElementId,
     sectionId: SectionId,
-    label: z.string().min(1).max(120),
+    label: z.string().min(1).max(TEXT_LIMITS.label),
   }),
   category: Category,
-  problem: z.string().min(1).max(400),
+  problem: z.string().min(1).max(TEXT_LIMITS.problem),
   action: Action,
-  rationale: z.string().min(1).max(500),
-  howToMeasure: z.string().min(1).max(200),
+  rationale: z.string().min(1).max(TEXT_LIMITS.rationale),
+  howToMeasure: z.string().min(1).max(TEXT_LIMITS.howToMeasure),
   evidence: z.array(Evidence).min(1),
   impact: Level,
 });

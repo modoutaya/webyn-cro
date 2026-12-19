@@ -49,11 +49,16 @@ Fini quand : `pnpm install && pnpm test` passe à vide, et le schéma compile.
 
 Objectif : prouver que toute la chaîne fonctionne, avec des maillons volontairement naïfs. Cette version sera remplacée morceau par morceau.
 
-- [ ] **API Fastify** : `POST /analyses` reçoit une URL, renvoie le résultat (synchrone pour l’instant).
-- [ ] **Capture Playwright minimale** : viewport mobile, texte visible de la page.
-- [ ] **Un seul appel LLM** avec sortie structurée validée par le schéma Zod. Volontairement non agentique à ce stade.
-- [ ] **Page web minimale** : champ URL, bouton, liste brute des suggestions.
-- [ ] Lancer le tout sur une page cible et lire le résultat d’un œil critique.
+- [x] **API Fastify** : `POST /analyses` reçoit une URL, renvoie le résultat (synchrone pour l’instant).
+    - Erreurs typées (`INVALID_URL`, `CAPTURE_FAILED`, `TIMEOUT`, `EMPTY_PAGE`, `LLM_*`, `CONFIG_ERROR`), erreurs inattendues masquées derrière un 500 générique.
+- [x] **Capture Playwright minimale** : viewport mobile, texte visible de la page.
+    - Blocs de texte visibles avec identifiants `e*` et sections `s*`, plafond de 400 blocs.
+- [x] **Un seul appel LLM** avec sortie structurée validée par le schéma Zod. Volontairement non agentique à ce stade.
+    - API Responses d’OpenAI, modèle `LLM_MODEL_ANALYST`, refus et réponses incomplètes gérés. Testé hors réseau ; premier appel réel à faire.
+- [x] **Page web minimale** : champ URL, bouton, liste brute des suggestions.
+    - États attente (avec chronomètre), erreur (message par code) et résultat vérifiés par capture d’écran.
+- [x] Lancer le tout sur une page cible et lire le résultat d’un œil critique.
+    - Fait le 20/12 sur les 3 pages (Le Slip Français deux fois) : 35 à 51 s, environ 0,07 à 0,13 $ par analyse (estimation). Constats vérifiés sur les sites et reportés dans les phases 2 à 5 ci-dessous (« Retour des essais »).
 
 Fini quand : une URL collée dans l’interface affiche des suggestions conformes au schéma.
 
@@ -71,6 +76,11 @@ Objectif : ce que les agents liront est propre, mesuré et sûr. Tout ici est du
 - [ ] **Détection page produit** : JSON-LD `Product` ou bouton d’ajout au panier.
 - [ ] **Sérialisation du snapshot sur disque** (JSON + images) : base de la phase 3 et du rejeu.
 
+- [ ] **Retour des essais : origine de chaque texte.** Distinguer texte propre à la fiche, texte commun à plusieurs fiches (thème) et texte généré par une application (avis, recommandations, prix). Méthode : comparer avec 1 ou 2 autres fiches du même site (sur Shopify, `/products.json` en donne la liste). Constaté : « Quantité » et « Ajouter au panier » communs au site, note « 4,4/5 (709) » générée par le module d’avis.
+- [ ] **Retour des essais : garder la structure.** Sélecteurs (« MEN’S / WOMEN’S SIZES »), carrousels, cartes produit, options de variante : la liste de blocs à plat les a fait mal interpréter.
+- [ ] **Retour des essais : sections nommées et plus fines.** Nommer chaque section par son titre pour le marchand (pas `s9`) ; sur Le Slip Français, 9 suggestions sur 9 tombaient dans la même section.
+- [ ] **Retour des essais : deux tailles d’écran.** Libellés différents entre mobile et ordinateur (« Ajouter » / « Ajouter au panier ») : PageModel par taille d’écran, suggestion rattachée à une taille.
+
 Fini quand : les pages cibles produisent un PageModel et des faits que tu valides à la main, et les tests SSRF passent.
 
 ## Phase 3 · Jeu de test minimal (P0)
@@ -81,6 +91,8 @@ Objectif : pouvoir mesurer avant de régler les prompts. Sans cela, chaque chang
 - [ ] **Pages dégradées** : 3 à 5 variantes HTML locales avec un défaut planté et connu (prix sous la ligne de flottaison, bouton « Envoyer », avis en bas).
 - [ ] **Pages piégées** : injection visible, injection cachée, URL étrangère dans le texte.
 - [ ] **Script `pnpm eval`** : lance le pipeline sur chaque fixture et affiche rappel des défauts plantés, taux de rejet, coût et durée.
+
+- [ ] **Retour des essais : plusieurs essais par page.** Deux analyses de la même page n’ont que 7 sujets sur 10 en commun : mesurer la stabilité, ne jamais conclure sur un seul essai.
 
 Fini quand : `pnpm eval` sort un tableau de résultats, même mauvais, sur le squelette de la phase 1.
 
@@ -94,6 +106,9 @@ Objectif : remplacer l’appel LLM unique par un agent qui inspecte la page avec
 - [ ] **Prompt système de l’analyste** : rôle, périmètre du marchand, grille CRO (LIFT), contenu de la page balisé comme données non fiables.
 - [ ] Comparer avec le squelette via `pnpm eval` : rappel et taux de rejet doivent s’améliorer.
 
+- [ ] **Retour des essais : chiffres et valeurs dynamiques.** Rejeter un texte proposé qui contient un chiffre ou un prix absent de la page (« +9 € pour les 3 ») ou qui fige une valeur générée (« AJOUTER AU PANIER — 90 € », « sur 709 avis »).
+- [ ] **Retour des essais : action selon l’origine du texte.** Texte commun : avertir des autres pages concernées ; texte d’application : renvoyer vers ses réglages plutôt que proposer un texte en dur.
+
 Fini quand : l’analyste trouve la majorité des défauts plantés, et aucun plafond n’est dépassé sur le jeu de test.
 
 ## Phase 5 · Vérificateur et priorisation (P0)
@@ -105,6 +120,8 @@ Objectif : un second regard indépendant, puis un ordre calculé par le code.
 - [ ] **Score de priorité en code** (inspiré d’ICE : impact, confiance, facilité), bonus si visible sans défiler sur mobile, coupe à 10.
 - [ ] **Tests du score** : mêmes entrées = même ordre.
 - [ ] Mesurer avec `pnpm eval` ce que le vérificateur rejette, et relire ces rejets à la main pour vérifier qu’ils sont justes.
+
+- [ ] **Retour des essais : fidélité des reformulations.** Une citation exacte ne suffit pas : la reformulation ne doit rien affirmer de plus que la page (constaté : « notre usine Bonne Nouvelle » alors que la page présente Bonne Nouvelle comme une entité distincte).
 
 Fini quand : le pipeline complet tourne sur les fixtures, et les rejets du vérificateur sont majoritairement justifiés à la relecture.
 

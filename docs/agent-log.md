@@ -77,3 +77,98 @@ pour les vérifications. Les vérifications passent désormais par
 dans le conteneur, d'où un résultat différent du local. Seuls `docs/` et `PLAN.md` restent exclus.
 Vérifié en simulant le contexte de l'image (36 fichiers, `pnpm install --frozen-lockfile` puis
 `pnpm check` : 12 tests verts). L'image elle-même n'a pas été construite dans cette session.
+
+## 2026-12-19 · Phase 1 : squelette de bout en bout (Claude)
+
+**Produit :**
+
+- Contrat d'API partagé (`packages/shared/src/analysis.ts`) : requête, résultat, codes d'erreur.
+- Capture minimale (`apps/api/src/capture`) : viewport mobile, blocs de texte visibles avec
+  identifiants `e*` et sections `s*`. Tests sur des pages locales, ignorés sans navigateur.
+- Appel LLM unique (`apps/api/src/llm`) : API Responses d'OpenAI avec sortie structurée Zod,
+  gestion des refus, réponses incomplètes et sorties hors schéma. L'appel au modèle est injecté,
+  ce qui permet de tester sans réseau.
+- Route `POST /analyses`, service d'analyse avec erreurs typées, câblage (`wiring.ts`) : une clé ou
+  un modèle manquant produit un `CONFIG_ERROR` sans empêcher le serveur de démarrer.
+- Page web : formulaire, attente avec chronomètre, message par code d'erreur, liste des suggestions.
+- 53 tests (contre 12).
+
+**Trouvé et corrigé en cours de route :**
+
+- Le schéma JSON généré par `zodTextFormat` a été vérifié contre les contraintes du mode strict
+  d'OpenAI ; un test le garde.
+- Capture : sur une page minimale, le « déballage » des conteneurs à un seul enfant descendait
+  jusqu'au lien et ne laissait aucune section. Arrêt sur les blocs candidats.
+- Capture : `tsx` (esbuild, `keepNames`) injecte un helper `__name` dans les fonctions passées à
+  `page.evaluate`, absent du navigateur. Les tests Vitest ne le voyaient pas (autre transpileur) ;
+  un essai de bout en bout avec `tsx` l'a révélé. Correctif : helper no-op défini dans la page.
+- API : le gestionnaire d'erreurs par défaut de Fastify renvoyait le message des erreurs
+  inattendues au client. Gestionnaire dédié : journalisation complète, réponse générique.
+- Vérifié par capture d'écran : un `<script>` dans une suggestion s'affiche comme texte.
+
+**Non vérifié dans cette session :** aucun appel réel à OpenAI (réseau bloqué, pas de clé dans
+l'environnement de l'agent) et pas de construction de l'image Docker.
+
+## 2026-12-19 · Revue de code de la phase 1 par un autre modèle (Sonnet)
+
+Revue demandée par Mamadou avant le premier essai réel. Sonnet a relu le code sans l'avoir écrit,
+avec obligation de reproduire chaque constat. Les quatre constats principaux ont été reproduits
+une seconde fois avant correction. Corrigé, avec un test pour chacun :
+
+- **Haute** : la capture n'avait pas de durée maximale globale ; une page qui bloque son fil
+  principal faisait attendre la requête indéfiniment et laissait Chromium ouvert. Limite globale
+  (45 s par défaut) qui ferme le navigateur et renvoie `TIMEOUT`. Le test échoue sans le correctif.
+- **Haute (même famille)** : client OpenAI borné explicitement (`LLM_TIMEOUT_MS`, 120 s ;
+  `LLM_MAX_RETRIES`, 1) ; valeurs par défaut du SDK vérifiées dans son code : 10 min et 2 tentatives.
+- **Moyenne** : doublons de texte pour les candidats imbriqués à plusieurs niveaux (`li > p > a`).
+- **Moyenne** : messages d'erreur du fournisseur et du navigateur renvoyés au client (fragment de
+  clé d'API, hôtes internes joignables). Messages publics génériques par code ; détail dans les logs.
+- **Basse** : titre de page non normalisé ni borné (fausses lignes hors de la section de données) ;
+  échappement de `</page_content>` désormais insensible à la casse et aux espaces.
+- **Basse** : URL avec identifiants acceptée et journalisée en clair. Refusée ; URL normalisée ;
+  logs limités à l'origine et au chemin.
+- Ajouts : plafond d'analyses simultanées (`MAX_CONCURRENT_ANALYSES`, 2, code `BUSY` / 429) et
+  capture du libellé des boutons `<input type="submit|button">`.
+
+Trouvé en écrivant ces tests : Zod 4 exécute un `refine` même après l'échec du contrôle d'URL qui
+le précède ; garde ajoutée.
+
+Reporté à sa phase : identifiants de suggestion en double et texte `before` tronqué (porte de
+validation, phase 4) ; arrêt du serveur pendant une analyse longue (phase 6).
+
+## 2026-12-20 · Premiers essais réels et troncature des textes
+
+Premiers essais réels par Mamadou sur Allbirds et Le Slip Français : chaîne complète fonctionnelle,
+36 à 51 s par analyse, environ 0,07 à 0,13 $ (estimation d'après les tarifs publiés). Relecture
+critique avec vérification sur les pages réelles et sur d'autres fiches des mêmes sites :
+
+- Textes communs à plusieurs fiches (1 sur 5 chez Allbirds, 4 sur 9 chez Le Slip Français) :
+  appliquer la suggestion abîmerait d'autres fiches (« 1 lot = 3 boxers » sur un bonnet).
+- Structure perdue par la liste de blocs à plat (sélecteur « MEN'S / WOMEN'S SIZES »).
+- Fait déformé (« notre usine Bonne Nouvelle ») et prix calculé non vérifiable (« +9 € pour les 3 »).
+- Sections trop grossières (9 suggestions sur 9 dans la même section) et identifiants `s*`
+  affichés au marchand.
+
+**Corrigé tout de suite :** un champ « Comment mesurer » coupé au milieu d'un mot, à exactement 200
+caractères. En mode strict, une longueur maximale dans le schéma interrompt la génération au lieu
+de la raccourcir. Le schéma envoyé au modèle (`apps/api/src/llm/schema.ts`) n'a plus de longueur
+maximale ; le prompt demande des textes courts ; la longueur est contrôlée en code après génération ;
+une suggestion trop longue est écartée (champ `rejected` du résultat, journalisé) sans faire échouer
+les autres. Un test garantit l'absence de `maxLength` dans le schéma envoyé au modèle.
+
+## 2026-12-20 · Phase 1 terminée : relecture des essais réels
+
+Essais sur les 3 pages cibles (Le Slip Français deux fois), 35 à 51 s, environ 0,07 à 0,13 $
+par analyse (estimation d'après les tarifs publiés). Chaque suggestion vérifiée sur le site réel
+et comparée avec une ou deux autres fiches du même site.
+
+- Allbirds : 2 suggestions sur 5 nuisibles ou discutables (paragraphe commun à d'autres fiches,
+  sélecteur de pointures mal compris).
+- Le Slip Français : libellés communs à tout le site (« Quantité », « Ajouter au panier »), note
+  d'avis générée par un module, prix calculé par le modèle, fait déformé ; résultat instable
+  entre deux essais (7 sujets sur 10 en commun). Troncature des textes corrigée entre les deux.
+- Cabaïa : le meilleur résultat (13 citations sur 13 retrouvées sur la page), mais le bouton
+  proposé fige le prix (« AJOUTER AU PANIER — 90 € ») et une option de variante est traitée comme
+  un simple texte. Le JSON de suivi des boutons de recommandation n'a pas pollué l'analyse.
+
+Constats reportés dans `PLAN.md` (phases 2 à 5, « Retour des essais »).
