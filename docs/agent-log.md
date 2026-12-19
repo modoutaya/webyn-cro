@@ -65,3 +65,15 @@ bouton d'achat détectés. Constats reportés dans `docs/target-pages.md`.
 de tests et sorties du script `capture:check` traduits en anglais. Restent en français, à dessein :
 le texte affiché au marchand, les données de test qui imitent une page française, et les mots-clés
 français que le script détecte (« Ajouter », etc.). Règle ajoutée dans `CLAUDE.md`.
+
+## 2026-12-19 · README cohérent avec Docker
+
+Remarque de Mamadou : le README disait « tout tourne dans Docker » mais demandait `pnpm` en local
+pour les vérifications. Les vérifications passent désormais par
+`docker compose run --rm --build api pnpm check` ; `pnpm` en local devient optionnel (intégration
+éditeur). README traduit en anglais.
+
+`.dockerignore` excluait tous les `.md` : Prettier n'aurait pas vérifié `README.md` ni `CLAUDE.md`
+dans le conteneur, d'où un résultat différent du local. Seuls `docs/` et `PLAN.md` restent exclus.
+Vérifié en simulant le contexte de l'image (36 fichiers, `pnpm install --frozen-lockfile` puis
+`pnpm check` : 12 tests verts). L'image elle-même n'a pas été construite dans cette session.

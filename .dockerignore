@@ -6,5 +6,4 @@
 .env.*
 !.env.example
 docs
-*.md
-!apps/**/*.md
+PLAN.md

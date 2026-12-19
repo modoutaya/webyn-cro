@@ -1,42 +1,52 @@
 # webyn-cro
 
-Case study Senior AI Engineer (Webyn) : un produit qui reçoit l'URL d'une page produit e-commerce et dit au marchand quoi changer, dans quel ordre et pourquoi, avec des modifications qu'il peut faire lui-même.
+Senior AI Engineer case study (Webyn): a product that takes the URL of an e-commerce product page and tells the merchant what to change, in what order and why, with changes they can make themselves.
 
-## Démarrage
+## Getting started
 
-Prérequis : Docker avec Docker Compose.
-
-```bash
-cp .env.example .env        # puis renseigner les LLM_MODEL_* et OPENAI_API_KEY
-docker compose up --build   # API sur http://localhost:3000, front sur http://localhost:5173
-```
-
-Pour développer avec synchronisation du code à chaud : `docker compose watch`.
-
-Vérifier qu'une page produit se capture en headless :
+Everything runs in Docker. The only prerequisite is Docker with Docker Compose.
 
 ```bash
-docker compose run --rm api pnpm capture:check <url>
+cp .env.example .env        # then fill in the LLM_MODEL_* variables and OPENAI_API_KEY
+docker compose up --build   # API on http://localhost:3000, front end on http://localhost:5173
 ```
 
-## Vérifications
+To develop with live code sync: `docker compose watch`.
+
+## Commands
+
+| Task                                        | Command                                                                    |
+| ------------------------------------------- | -------------------------------------------------------------------------- |
+| Start the app                               | `docker compose up --build`                                                |
+| Start with live code sync                   | `docker compose watch`                                                     |
+| Run all checks (format, lint, types, tests) | `docker compose run --rm --build api pnpm check`                           |
+| Run tests only                              | `docker compose run --rm --build api pnpm test`                            |
+| Check that a product page can be captured   | `docker compose run --rm --build api pnpm capture:check <url> [<url> ...]` |
+
+`--build` rebuilds the image first, so the checks run on your current code. Docker's layer cache keeps it fast when dependencies have not changed.
+
+### Optional: local Node.js
+
+Installing dependencies locally is not required to run or check the project. It is only useful for editor integration (type checking, ESLint and Prettier in your IDE). It requires Node.js 22.12+ and pnpm 10.28.0:
 
 ```bash
 pnpm install
-pnpm check   # format, lint, typage, tests
+pnpm check
 ```
 
-## Structure
+## Project structure
 
-| Dossier           | Rôle                                                |
-| ----------------- | --------------------------------------------------- |
-| `packages/shared` | Schémas Zod partagés (contrat LLM ↔ API ↔ front)    |
-| `apps/api`        | API Fastify, capture Playwright, pipeline d'analyse |
-| `apps/web`        | Front React + Vite                                  |
+| Folder            | Role                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| `packages/shared` | Shared Zod schemas (contract between the LLM, the API and the front end) |
+| `apps/api`        | Fastify API, Playwright capture, analysis pipeline                       |
+| `apps/web`        | React + Vite front end                                                   |
 
 ## Documentation
 
-- [Architecture de l'analyseur CRO agentique](docs/architecture.md)
-- [Plan de mise en œuvre](PLAN.md)
-- [Pages cibles](docs/target-pages.md)
-- [Journal d'usage de l'agent de code](docs/agent-log.md)
+Project documentation is written in French.
+
+- [CRO agentic analyzer architecture](docs/architecture.md)
+- [Implementation plan](PLAN.md)
+- [Target pages](docs/target-pages.md)
+- [Coding agent log](docs/agent-log.md)
