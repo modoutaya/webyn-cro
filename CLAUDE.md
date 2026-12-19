@@ -21,16 +21,16 @@ et l'ordre des sections.
 
 ## Commandes
 
-Tout tourne dans Docker :
+Tout tourne dans Docker, y compris les vérifications :
 
 - `docker compose up --build` : lance l'API (port 3000) et le front (port 5173).
-- `docker compose watch` (ou `pnpm dev`) : idem, avec synchronisation du code à chaud.
-- `docker compose run --rm api pnpm capture:check <url>` : vérifie qu'une page se capture.
+- `docker compose watch` : idem, avec synchronisation du code à chaud.
+- `docker compose run --rm --build api pnpm check` : format, lint, typage, tests. Doit passer avant chaque commit.
+- `docker compose run --rm --build api pnpm test` : tests Vitest seuls.
+- `docker compose run --rm --build api pnpm capture:check <url>` : vérifie qu'une page se capture.
 
-Vérifications (en local avec pnpm, ou dans le conteneur) :
-
-- `pnpm check` : format, lint, typage, tests. Doit passer avant chaque commit.
-- `pnpm test` : tests Vitest seuls.
+`--build` reconstruit l'image pour que les vérifications portent sur le code actuel. Un `pnpm install`
+local n'est utile que pour l'intégration dans l'éditeur.
 
 ## Règles
 
@@ -43,5 +43,5 @@ Vérifications (en local avec pnpm, ou dans le conteneur) :
 - Un test accompagne chaque logique déterministe (garde SSRF, porte de validation, score).
 - Ne jamais commiter `.env`. Les nouvelles variables vont dans `.env.example` et `apps/api/src/config.ts`.
 - Code en anglais : commentaires, noms de variables, fonctions et types, messages de log et d'erreur,
-  noms de tests, messages de commit et noms de branches. Restent en français : la documentation (`docs/`, `README.md`, `PLAN.md`), le texte
+  noms de tests, messages de commit et noms de branches. Le `README.md` est en anglais. Restent en français : la documentation (`docs/`, `PLAN.md`, `CLAUDE.md`), le texte
   affiché au marchand, et les données de test qui imitent une page française.
