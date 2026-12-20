@@ -18,6 +18,11 @@ export const TEXT_LIMITS = {
   howToMeasure: 400,
 } as const;
 
+/** Screen sizes a page is read at, mobile first (most shoppers browse on a phone). */
+export const VIEWPORTS = ["mobile", "desktop"] as const;
+export const Viewport = z.enum(VIEWPORTS);
+export type Viewport = z.infer<typeof Viewport>;
+
 /** PageModel element ID: e1, e2, … */
 export const ElementId = z.string().regex(/^e\d+$/);
 /** PageModel section ID: s1, s2, … */

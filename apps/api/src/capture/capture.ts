@@ -6,11 +6,12 @@ import {
   type EgressProxyOptions,
   unbracket,
 } from "../security/egress-proxy";
-import { extractPage, scrollThroughPage, type PageModel } from "./page-model";
+import { VIEWPORTS, type Viewport } from "@webyn-cro/shared";
+import { buildPageModel, extractPage, scrollThroughPage, type PageModel } from "./page-model";
 
 /**
- * Page capture: renders the page in a mobile viewport behind the egress proxy, classifies
- * failures, and reduces the rendered page to its PageModel (page-model.ts).
+ * Page capture: renders the page at two screen sizes behind the egress proxy, classifies
+ * failures, and reduces the rendered pages to one PageModel (page-model.ts).
  */
 
 export type PageSnapshot = PageModel & {
@@ -97,7 +98,13 @@ export function classifyEgressFailure(
   return null;
 }
 
-/** Renders a page in a mobile viewport and returns its snapshot. */
+/** Browser profile of each screen size (screen size, user agent, touch). */
+const DEVICES: Record<Viewport, (typeof devices)[string]> = {
+  mobile: devices["iPhone 13"],
+  desktop: devices["Desktop Chrome"],
+};
+
+/** Renders a page at each screen size, in parallel, and returns its snapshot. */
 export async function capturePage(
   url: string,
   options: CaptureOptions = {},
@@ -129,45 +136,62 @@ export async function capturePage(
     if (deadlineReached) {
       throw new CaptureError("TIMEOUT", "Capture exceeded its total time budget");
     }
-    const context = await browser.newContext({ ...devices["iPhone 13"], locale: "fr-FR" });
-    const page = await context.newPage();
-    page.on("requestfailed", (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-        failedNavigations.add(destinationKey(request.url()));
+    const { events } = proxy;
+    const launched = browser;
+
+    /** Loads the page at one screen size and reads it. */
+    const readViewport = async (viewport: Viewport) => {
+      const context = await launched.newContext({ ...DEVICES[viewport], locale: "fr-FR" });
+      const page = await context.newPage();
+      page.on("requestfailed", (request) => {
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+          failedNavigations.add(destinationKey(request.url()));
+        }
+      });
+
+      const response = await page.goto(url, {
+        waitUntil: "domcontentloaded",
+        timeout: navigationTimeoutMs,
+      });
+      const egressFailure = classifyEgressFailure(events, failedNavigations);
+      if (egressFailure) throw egressCaptureError(egressFailure);
+
+      const status = response?.status() ?? null;
+      const title = await page.title().catch(() => "");
+      const head = await page
+        .evaluate(() => document.body?.innerText.slice(0, 2_000) ?? "")
+        .catch(() => "");
+      const looksLikeChallenge = BOT_HINTS.some((hint) => hint.test(`${title}\n${head}`));
+      if (looksLikeChallenge || status === 403 || status === 429) {
+        throw new CaptureError("BOT_PROTECTED", `Bot protection suspected (HTTP ${status ?? "?"})`);
       }
-    });
+      if (status !== null && status >= 400) {
+        throw new CaptureError("CAPTURE_FAILED", `Page answered with HTTP ${status}`);
+      }
 
-    const response = await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: navigationTimeoutMs,
-    });
-    const egressFailure = classifyEgressFailure(proxy.events, failedNavigations);
-    if (egressFailure) throw egressCaptureError(egressFailure);
+      await page
+        .waitForLoadState("networkidle", { timeout: settleTimeoutMs })
+        .catch(() => undefined);
+      await scrollThroughPage(page);
+      // The page may have navigated again while settling (e.g. a JavaScript redirect).
+      const lateFailure = classifyEgressFailure(events, failedNavigations);
+      if (lateFailure) throw egressCaptureError(lateFailure);
+      // Any other navigation failure leaves Chromium's own error page: never analyse it.
+      if (page.url().startsWith("chrome-error://")) {
+        throw new CaptureError("CAPTURE_FAILED", "The page ended on a browser error page");
+      }
+      return { capture: await extractPage(page, viewport), finalUrl: page.url(), status };
+    };
 
-    const status = response?.status() ?? null;
-    const title = await page.title().catch(() => "");
-    const head = await page
-      .evaluate(() => document.body?.innerText.slice(0, 2_000) ?? "")
-      .catch(() => "");
-    const looksLikeChallenge = BOT_HINTS.some((hint) => hint.test(`${title}\n${head}`));
-    if (looksLikeChallenge || status === 403 || status === 429) {
-      throw new CaptureError("BOT_PROTECTED", `Bot protection suspected (HTTP ${status ?? "?"})`);
-    }
-    if (status !== null && status >= 400) {
-      throw new CaptureError("CAPTURE_FAILED", `Page answered with HTTP ${status}`);
-    }
-
-    await page.waitForLoadState("networkidle", { timeout: settleTimeoutMs }).catch(() => undefined);
-    await scrollThroughPage(page);
-    // The page may have navigated again while settling (e.g. a JavaScript redirect).
-    const lateFailure = classifyEgressFailure(proxy.events, failedNavigations);
-    if (lateFailure) throw egressCaptureError(lateFailure);
-    // Any other navigation failure leaves Chromium's own error page: never analyse it.
-    if (page.url().startsWith("chrome-error://")) {
-      throw new CaptureError("CAPTURE_FAILED", "The page ended on a browser error page");
-    }
-    const extracted = await extractPage(page);
-    return { requestedUrl: url, finalUrl: page.url(), status, ...extracted };
+    // In parallel: one after the other would not fit in the time budget.
+    const [mobile, ...others] = await Promise.all(VIEWPORTS.map(readViewport));
+    if (!mobile) throw new CaptureError("CAPTURE_FAILED", "No screen size captured");
+    return {
+      requestedUrl: url,
+      finalUrl: mobile.finalUrl,
+      status: mobile.status,
+      ...buildPageModel([mobile, ...others].map((viewport) => viewport.capture)),
+    };
   } catch (error) {
     if (error instanceof CaptureError) throw error;
     if (deadlineReached) {

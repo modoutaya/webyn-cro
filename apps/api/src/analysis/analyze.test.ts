@@ -9,14 +9,30 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Bag",
   truncated: false,
-  sections: [{ sectionId: "s1", name: "Bag", box: { x: 0, y: 0, width: 390, height: 600 } }],
+  sections: [
+    {
+      sectionId: "s1",
+      viewport: "mobile",
+      name: "Bag",
+      box: { x: 0, y: 0, width: 390, height: 600 },
+    },
+  ],
   blocks: [
     {
       elementId: "e1",
       sectionId: "s1",
+      viewport: "mobile",
       role: "heading",
       text: "Bag",
       box: { x: 16, y: 20, width: 300, height: 40 },
+    },
+    {
+      elementId: "e2",
+      sectionId: "s2",
+      viewport: "desktop",
+      role: "text",
+      text: "4.4 / 5",
+      box: { x: 16, y: 900, width: 300, height: 40 },
     },
   ],
 };
@@ -27,7 +43,43 @@ const fakeClock = () => {
   return () => times.shift() ?? 1900;
 };
 
+/** A minimal valid suggestion targeting the given element. */
+const suggestionOn = (id: string, elementId: string) => ({
+  id,
+  element: { id: elementId, sectionId: "s1", label: "Élément" },
+  category: "clarity" as const,
+  problem: "Problème.",
+  action: { type: "rewrite_text" as const, before: "a", after: "b" },
+  rationale: "Raison.",
+  howToMeasure: "Mesure.",
+  evidence: [{ elementId, quote: "a" }],
+  impact: "low" as const,
+});
+
 describe("createAnalyzer", () => {
+  it("gives each suggestion the screen size of its element and rejects unknown elements", async () => {
+    const analyze = createAnalyzer({
+      capture: vi.fn().mockResolvedValue(snapshot),
+      generate: vi.fn().mockResolvedValue({
+        suggestions: [
+          suggestionOn("sug-1", "e1"),
+          suggestionOn("sug-2", "e2"),
+          suggestionOn("sug-3", "e99"),
+        ],
+        rejected: [],
+        model: "model-x",
+        usage: null,
+      }),
+      now: fakeClock(),
+    });
+    const result = await analyze("https://shop.example/p");
+    expect(result.suggestions.map((s) => [s.id, s.viewport])).toEqual([
+      ["sug-1", "mobile"],
+      ["sug-2", "desktop"],
+    ]);
+    expect(result.rejected).toEqual([{ id: "sug-3", reason: "element e99 is not in the page" }]);
+  });
+
   it("captures the page, generates suggestions and reports timings and usage", async () => {
     const generate = vi.fn().mockResolvedValue({
       suggestions: [],
@@ -49,7 +101,7 @@ describe("createAnalyzer", () => {
         requestedUrl: "https://shop.example/p",
         finalUrl: "https://shop.example/p?variant=1",
         title: "Bag",
-        blockCount: 1,
+        blockCount: 2,
         truncated: false,
       },
       suggestions: [],

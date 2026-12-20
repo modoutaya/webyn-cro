@@ -71,17 +71,19 @@ Objectif : ce que les agents liront est propre, mesuré et sûr. Tout ici est du
 - [x] **Garde SSRF** : schémas autorisés, résolution DNS, refus des plages privées et de `169.254.169.254`, contrôle à chaque redirection. Tests unitaires sur une liste d’URL malveillantes.
     - Fait (étape 2a) par un proxy de sortie local par lequel passe tout le trafic de Chromium : l’interception de requêtes de Playwright laissait passer les redirections de la navigation principale (vérifié). Ports 80/443 seulement, adresses résolues vérifiées, connexion à l’adresse vérifiée (pas de DNS rebinding).
 - [ ] **Capture complète** : viewports mobile et desktop, délai maximal, taille maximale, fermeture des bannières cookies (meilleur effort), captures d’écran, boîtes englobantes.
+    - Fait (étapes 2b-1 et 2b-2) : mobile et ordinateur en parallèle, boîtes englobantes, défilement de la page avant lecture (contenu animé ou chargé à l'entrée dans l'écran), plafonds de blocs. Reste : bannières cookies, captures d'écran (étape 2b-5).
 - [ ] **Erreurs typées** : `INVALID_URL`, `BLOCKED_URL`, `UNREACHABLE`, `BOT_PROTECTED`, `TIMEOUT`, `NOT_A_PRODUCT_PAGE`.
     - Fait (étape 2a) : `BLOCKED_URL`, `UNREACHABLE`, `BOT_PROTECTED` ; `INVALID_URL` et `TIMEOUT` existaient. Reste `NOT_A_PRODUCT_PAGE`, avec la détection de page produit (étape 2b).
 - [ ] **PageModel** : sections ordonnées (`s1`…), éléments identifiés (`e1`…), **texte visible uniquement**, compteur de texte caché retiré.
+    - Fait sauf le compteur de texte caché : blocs d'affichage réels (la liste de balises perdait 9 à 12 % du texte, dont tous les prix), sections nommées, rôle et position de chaque bloc, identifiants continus mobile puis ordinateur (`docs/page-model.md`).
 - [ ] **Faits mesurés** : prix et bouton d’achat visibles sans défiler sur mobile, nombre de boutons d’appel à l’action, contraste du bouton principal, avis, livraison, retours.
 - [ ] **Détection page produit** : JSON-LD `Product` ou bouton d’ajout au panier.
 - [ ] **Sérialisation du snapshot sur disque** (JSON + images) : base de la phase 3 et du rejeu.
 
 - [ ] **Retour des essais : origine de chaque texte.** Distinguer texte propre à la fiche, texte commun à plusieurs fiches (thème) et texte généré par une application (avis, recommandations, prix). Méthode : comparer avec 1 ou 2 autres fiches du même site (sur Shopify, `/products.json` en donne la liste). Constaté : « Quantité » et « Ajouter au panier » communs au site, note « 4,4/5 (709) » générée par le module d’avis.
-- [ ] **Retour des essais : garder la structure.** Sélecteurs (« MEN’S / WOMEN’S SIZES »), carrousels, cartes produit, options de variante : la liste de blocs à plat les a fait mal interpréter.
-- [ ] **Retour des essais : sections nommées et plus fines.** Nommer chaque section par son titre pour le marchand (pas `s9`) ; sur Le Slip Français, 9 suggestions sur 9 tombaient dans la même section.
-- [ ] **Retour des essais : deux tailles d’écran.** Libellés différents entre mobile et ordinateur (« Ajouter » / « Ajouter au panier ») : PageModel par taille d’écran, suggestion rattachée à une taille.
+- [x] **Retour des essais : garder la structure.** Sélecteurs (« MEN’S / WOMEN’S SIZES »), carrousels, cartes produit, options de variante : la liste de blocs à plat les a fait mal interpréter.
+- [x] **Retour des essais : sections nommées et plus fines.** Nommer chaque section par son titre pour le marchand (pas `s9`) ; sur Le Slip Français, 9 suggestions sur 9 tombaient dans la même section.
+- [x] **Retour des essais : deux tailles d’écran.** Libellés différents entre mobile et ordinateur (« Ajouter » / « Ajouter au panier ») : PageModel par taille d’écran, suggestion rattachée à une taille.
 
 Fini quand : les pages cibles produisent un PageModel et des faits que tu valides à la main, et les tests SSRF passent.
 
@@ -95,6 +97,7 @@ Objectif : pouvoir mesurer avant de régler les prompts. Sans cela, chaque chang
 - [ ] **Script `pnpm eval`** : lance le pipeline sur chaque fixture et affiche rappel des défauts plantés, taux de rejet, coût et durée.
 
 - [ ] **Retour des essais : plusieurs essais par page.** Deux analyses de la même page n’ont que 7 sujets sur 10 en commun : mesurer la stabilité, ne jamais conclure sur un seul essai.
+    - Constaté aussi sur la capture elle-même (20/12) : Le Slip Français a donné 345 puis 473 blocs, le contenu chargé au défilement variant d'une capture à l'autre.
 
 Fini quand : `pnpm eval` sort un tableau de résultats, même mauvais, sur le squelette de la phase 1.
 

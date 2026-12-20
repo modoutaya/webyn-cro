@@ -1,6 +1,13 @@
 import { chromium, type Browser } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
-import { MAX_BLOCKS, MAX_TITLE, extractPage, type PageModel } from "./page-model";
+import {
+  MAX_BLOCKS,
+  MAX_TITLE,
+  buildPageModel,
+  extractPage,
+  type PageModel,
+  type ViewportCapture,
+} from "./page-model";
 
 /**
  * Browser-based tests (skipped without Chromium; see capture.test.ts). The fixtures reproduce
@@ -20,9 +27,9 @@ const extract = async (html: string): Promise<PageModel> => {
   if (!browser) throw new Error("Browser not available");
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.setContent(html);
-  const model = await extractPage(page);
+  const capture = await extractPage(page, "mobile");
   await page.close();
-  return model;
+  return buildPageModel([capture]);
 };
 
 const texts = (model: PageModel) => model.blocks.map((block) => block.text);
@@ -166,6 +173,51 @@ describe.skipIf(!browser)("extractPage", () => {
     expect(texts(await extract(`<body>${html}</body>`))).toEqual([expected]);
   });
 
+  it("keeps an animated title with one box per word as one block", async () => {
+    // Le Slip Français: <split-words> > <span class="word" inline-flex> > <animate-element block>.
+    const word = (text: string) =>
+      `<span style="display:inline-flex"><span style="display:block">${text}</span></span>`;
+    const model = await extract(
+      `<body><p style="display:block">${["Top", "ventes", "de", "la", "semaine"].map(word).join(" ")}</p></body>`,
+    );
+    expect(texts(model)).toEqual(["Top ventes de la semaine"]);
+  });
+
+  it("keeps inline-block options and link pills as separate blocks", async () => {
+    const model = await extract(`<body>
+      <div><label style="display:inline-block">S</label> <label style="display:inline-block">M</label></div>
+      <div><a href="/bleu" style="display:inline-block">Bleu</a> <a href="/noir" style="display:inline-block">Noir</a></div>
+    </body>`);
+    expect(model.blocks.map((block) => [block.text, block.role])).toEqual([
+      ["S", "option"],
+      ["M", "option"],
+      ["Bleu", "link"],
+      ["Noir", "link"],
+    ]);
+  });
+
+  it("gives the link role to a list item whose whole text is a link", async () => {
+    const model = await extract(`<body><ul><li><a href="/cgv">CGV</a></li></ul></body>`);
+    expect(model.blocks.map((block) => [block.text, block.role])).toEqual([["CGV", "link"]]);
+  });
+
+  it("never uses an address as the label of a control", async () => {
+    // The title holds an encoded image: the next readable candidate (the image's alt) wins.
+    const model = await extract(`<body>
+      <a href="/note" title="data:image/svg+xml;base64,PHN2Zz4="><img src="data:," width="40" height="40" alt="Voir les avis"></a>
+      <a href="/x"><img src="data:," width="40" height="40" alt="https://cdn.example/logo.svg"></a>
+    </body>`);
+    expect(texts(model)).toEqual(["Voir les avis"]);
+  });
+
+  it("never reads styles as the label of a control still loading", async () => {
+    // Cabaïa: a question button holding only a <style> and an empty placeholder.
+    const model = await extract(`<body>
+      <button><style>@keyframes pulse { 50% { opacity: 0.5; } }</style><div style="height:16px;width:200px;background:#e1e1e1"></div></button>
+    </body>`);
+    expect(texts(model)).toEqual([]);
+  });
+
   it("turns a line break into a space", async () => {
     const model = await extract(`<body><p>TOP<br>VENTES</p></body>`);
     expect(texts(model)).toEqual(["TOP VENTES"]);
@@ -225,5 +277,58 @@ describe.skipIf(!browser)("extractPage", () => {
     const model = await extract(`<body><div>${items}</div><div><p>x</p></div></body>`);
     expect(model.blocks).toHaveLength(MAX_BLOCKS);
     expect(model.truncated).toBe(true);
+  });
+});
+
+describe("buildPageModel", () => {
+  const box = { x: 0, y: 0, width: 100, height: 20 };
+  const capture = (
+    viewport: ViewportCapture["viewport"],
+    sections: string[],
+    blocks: [section: number, text: string][],
+    truncated = false,
+  ): ViewportCapture => ({
+    viewport,
+    title: `Title ${viewport}`,
+    sections: sections.map((name) => ({ name, box })),
+    blocks: blocks.map(([section, text]) => ({ section, role: "text", text, box })),
+    truncated,
+  });
+
+  it("numbers blocks and sections across screen sizes, mobile first", () => {
+    const model = buildPageModel([
+      capture(
+        "mobile",
+        ["Produit", "Image seule", "Pied"],
+        [
+          [0, "Prix"],
+          [2, "CGV"],
+        ],
+      ),
+      capture(
+        "desktop",
+        ["Produit", "Avis"],
+        [
+          [0, "Prix"],
+          [1, "4.4 / 5"],
+        ],
+        true,
+      ),
+    ]);
+    expect(model.title).toBe("Title mobile");
+    expect(model.truncated).toBe(true);
+    // The section without blocks ("Image seule") gets no ID; desktop IDs run on from mobile ones.
+    expect(model.sections.map((s) => [s.sectionId, s.viewport, s.name])).toEqual([
+      ["s1", "mobile", "Produit"],
+      ["s2", "mobile", "Pied"],
+      ["s3", "desktop", "Produit"],
+      ["s4", "desktop", "Avis"],
+    ]);
+    expect(model.blocks.map((b) => [b.elementId, b.sectionId, b.viewport, b.text])).toEqual([
+      ["e1", "s1", "mobile", "Prix"],
+      ["e2", "s2", "mobile", "CGV"],
+      ["e3", "s3", "desktop", "Prix"],
+      ["e4", "s4", "desktop", "4.4 / 5"],
+    ]);
   });
 });
