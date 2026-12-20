@@ -51,4 +51,5 @@ Project documentation is written in French.
 - [Target pages](docs/target-pages.md)
 - [Egress proxy (SSRF protection)](docs/egress-proxy.md)
 - [From a web page to the PageModel](docs/page-model.md)
+- [Measured facts](docs/facts.md)
 - [Coding agent log](docs/agent-log.md)

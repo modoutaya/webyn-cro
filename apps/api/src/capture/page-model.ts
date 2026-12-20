@@ -80,6 +80,32 @@ export type ViewportCapture = RawPage & { viewport: Viewport };
 function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): RawPage {
   const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
+  /**
+   * True when an ancestor that clips what overflows it (overflow not "visible") leaves nothing of
+   * the element. Measured on the 3 target pages, it removes only texts nobody can see: a closed
+   * search panel of height 0 (Cabaïa), the end of a description folded to 130 px (Le Slip
+   * Français), carousel slides out of their frame. Stops at <body>: its overflow applies to the
+   * window, not to itself (without this, 75 footer texts of Le Slip Français were dropped), and
+   * at a fixed element, which its ancestors no longer clip.
+   */
+  const clippedAway = (element: Element): boolean => {
+    const rect = element.getBoundingClientRect();
+    for (let node = element; node.parentElement && node.parentElement !== document.body;) {
+      if (getComputedStyle(node).position === "fixed") return false;
+      node = node.parentElement;
+      const style = getComputedStyle(node);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const clip = node.getBoundingClientRect();
+      const outside =
+        rect.right <= clip.left ||
+        rect.left >= clip.right ||
+        rect.bottom <= clip.top ||
+        rect.top >= clip.bottom;
+      if (outside) return true;
+    }
+    return false;
+  };
+
   const visibility = new Map<Element, boolean>();
   const isVisible = (element: Element): boolean => {
     let visible = visibility.get(element);
@@ -92,7 +118,8 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
         rect.width > 1 &&
         rect.height > 1 &&
         rect.right > 0 &&
-        rect.left < window.innerWidth;
+        rect.left < window.innerWidth &&
+        !clippedAway(element);
       visibility.set(element, visible);
     }
     return visible;
@@ -293,7 +320,7 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
  * serialized and run in the browser then fail, as the helper does not exist there: define a no-op.
  * A string is not transformed, so this line is safe whatever the transpiler.
  */
-const defineNameHelper = (page: Page) => page.evaluate("globalThis.__name ??= (fn) => fn");
+export const defineNameHelper = (page: Page) => page.evaluate("globalThis.__name ??= (fn) => fn");
 
 export const SCROLL_MAX_STEPS = 40;
 

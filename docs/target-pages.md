@@ -22,8 +22,12 @@ docker compose run --rm api pnpm capture:check \
   https://www.cabaia.fr/products/sac-a-dos-adventurer-medium-aurland
 ```
 
-Résultat attendu : `"ok": true`, `hasProductJsonLd: true` et un `addToCartButton` non nul pour chaque
-page. Une page en échec (anti-bot, délai) est remplacée par une autre boutique Shopify.
+Depuis l'étape 3a, le script fait la même capture qu'une analyse et affiche, pour chaque page, le
+nombre de blocs par taille d'écran et les faits mesurés (`docs/facts.md`). Résultat attendu : pas
+d'erreur, et un prix et un bouton d'achat dans les faits de chaque page. Une page en échec
+(anti-bot, délai) est remplacée par une autre boutique Shopify.
+
+Le tableau ci-dessous est le résultat de la première version du script (phase 0).
 
 ## Résultat headless (19/12/2026, Docker, viewport iPhone 13, locale fr-FR)
 

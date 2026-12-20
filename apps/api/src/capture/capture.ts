@@ -7,17 +7,21 @@ import {
   unbracket,
 } from "../security/egress-proxy";
 import { VIEWPORTS, type Viewport } from "@webyn-cro/shared";
+import { measureFacts, type ViewportFacts } from "./facts";
 import { buildPageModel, extractPage, scrollThroughPage, type PageModel } from "./page-model";
 
 /**
  * Page capture: renders the page at two screen sizes behind the egress proxy, classifies
- * failures, and reduces the rendered pages to one PageModel (page-model.ts).
+ * failures, and reduces the rendered pages to one PageModel (page-model.ts) and measured facts
+ * (facts.ts).
  */
 
 export type PageSnapshot = PageModel & {
   requestedUrl: string;
   finalUrl: string;
   status: number | null;
+  /** One entry per screen size, in VIEWPORTS order. */
+  facts: ViewportFacts[];
 };
 
 export type CaptureErrorCode =
@@ -180,17 +184,24 @@ export async function capturePage(
       if (page.url().startsWith("chrome-error://")) {
         throw new CaptureError("CAPTURE_FAILED", "The page ended on a browser error page");
       }
-      return { capture: await extractPage(page, viewport), finalUrl: page.url(), status };
+      return {
+        capture: await extractPage(page, viewport),
+        facts: await measureFacts(page, viewport),
+        finalUrl: page.url(),
+        status,
+      };
     };
 
     // In parallel: one after the other would not fit in the time budget.
-    const [mobile, ...others] = await Promise.all(VIEWPORTS.map(readViewport));
+    const viewports = await Promise.all(VIEWPORTS.map(readViewport));
+    const [mobile] = viewports;
     if (!mobile) throw new CaptureError("CAPTURE_FAILED", "No screen size captured");
     return {
       requestedUrl: url,
       finalUrl: mobile.finalUrl,
       status: mobile.status,
-      ...buildPageModel([mobile, ...others].map((viewport) => viewport.capture)),
+      ...buildPageModel(viewports.map((viewport) => viewport.capture)),
+      facts: viewports.map((viewport) => viewport.facts),
     };
   } catch (error) {
     if (error instanceof CaptureError) throw error;

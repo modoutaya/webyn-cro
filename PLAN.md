@@ -77,6 +77,7 @@ Objectif : ce que les agents liront est propre, mesuré et sûr. Tout ici est du
 - [ ] **PageModel** : sections ordonnées (`s1`…), éléments identifiés (`e1`…), **texte visible uniquement**, compteur de texte caché retiré.
     - Fait sauf le compteur de texte caché : blocs d'affichage réels (la liste de balises perdait 9 à 12 % du texte, dont tous les prix), sections nommées, rôle et position de chaque bloc, identifiants continus mobile puis ordinateur (`docs/page-model.md`).
 - [ ] **Faits mesurés** : prix et bouton d’achat visibles sans défiler sur mobile, nombre de boutons d’appel à l’action, contraste du bouton principal, avis, livraison, retours.
+    - Fait en partie (étape 3a) : par taille d'écran, prix (affiché, visible sans défiler) et bouton d'achat (libellé, désactivé, visible sans défiler, contraste WCAG), donnés au modèle comme des faits établis (`docs/facts.md`). Le reste (boutons d'appel à l'action, avis, livraison, retours) est coupé : voir la ligne de coupe.
 - [ ] **Détection page produit** : JSON-LD `Product` ou bouton d’ajout au panier.
 - [ ] **Sérialisation du snapshot sur disque** (JSON + images) : base de la phase 3 et du rejeu.
 
@@ -106,6 +107,7 @@ Fini quand : `pnpm eval` sort un tableau de résultats, même mauvais, sur le sq
 Objectif : remplacer l’appel LLM unique par un agent qui inspecte la page avec des outils, et filtrer sa sortie en code. La porte vient en premier : elle est déterministe et sert déjà sur la sortie du squelette.
 
 - [ ] **Porte de validation** : schéma, identifiants existants, citations retrouvées telles quelles dans le texte visible, type d’action autorisé, pas d’URL / e-mail / numéro absents de la page, dédoublonnage. Chaque rejet garde son motif. Tests unitaires sur des suggestions fabriquées à la main.
+    - Fait en partie (étape 2b-2) : schéma et longueurs (phase 1), élément visé existant dans la page (sinon rejet avec motif). Reste le reste de la liste.
 - [ ] **Outils en lecture seule** sur le snapshot : `get_section`, `get_element`, `search_text`, `get_facts`, `view_screenshot`, `submit_candidates`. Tests unitaires sans LLM.
 - [ ] **Boucle d’agent écrite à la main** : appels successifs au LLM tant qu’il demande des outils, avec plafonds (appels d’outils, tokens, durée). À la limite : appel forcé à `submit_candidates`.
 - [ ] **Prompt système de l’analyste** : rôle, périmètre du marchand, grille CRO (LIFT), contenu de la page balisé comme données non fiables.
@@ -139,6 +141,7 @@ P0 :
 - [ ] **Analyse en job asynchrone** : `POST /analyses` renvoie un identifiant ; `GET /analyses/:id/events` diffuse la progression en SSE (flux d’événements serveur → navigateur).
 - [ ] **Étapes réelles affichées** pendant l’attente, capture mobile montrée dès qu’elle existe.
 - [ ] **Message clair par type d’erreur**, et résultats partiels marqués comme tels.
+    - Fait en partie (phases 1 et 2a) : un message en français par code d'erreur. Reste les résultats partiels.
 - [ ] **Cartes de suggestions** groupées par priorité, encart « Commencez par ces 3 », avant / après avec bouton « Copier ».
 - [ ] **Tout le texte rendu comme texte**, jamais comme HTML.
 
@@ -189,12 +192,14 @@ Fini quand : quelqu’un qui n’a jamais vu le projet le lance et comprend les 
 
 ## Ligne de coupe
 
-Si le temps manque, on coupe par le bas de cette liste, jamais par le haut. Une version qui couvre tout le P0 vaut mieux qu’une version polie mais sans vérificateur.
+Recentrage du 20/12 : l'exercice est prévu pour 4 h et la capture avait pris l'essentiel du temps.
+On ne garde que ce que l'énoncé exige (LLM dans le produit, analyse agentique, page non fiable,
+interface avec attente, erreurs et 10 suggestions) ; le reste devient des pistes, écrites dans le
+README. Une particularité de site rencontrée en route est notée comme limite, pas traitée.
 
-| Niveau | Contenu | Si on s’arrête ici |
+| Niveau | Contenu | Pourquoi |
 | --- | --- | --- |
-| P0 | Phases 0 à 5, base de la phase 6, phase 7, phase 9 | Toutes les exigences de l’énoncé sont couvertes |
-| P1 | Finitions de l’interface, traces OpenTelemetry, coût par analyse, PostgreSQL | Rendu nettement plus professionnel et mesurable |
-| P2 | File BullMQ, cache par empreinte, déploiement | Préparation à la production, hors attente de l’exercice |
+| P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
+| Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 0, en commençant par choisir les pages cibles et vérifier qu’elles se capturent, puisque c’est le risque qui peut tout bloquer.
+**Prochaine étape concrète :** phase 4, l'agent : une boucle écrite à la main avec 3 ou 4 outils en lecture seule (lire une section, chercher un texte, lire les faits, soumettre les suggestions) et des plafonds (appels, tokens, durée), puis la porte de validation.
