@@ -23,6 +23,7 @@ const result: AnalysisResult = {
     inputTokens: 10,
     outputTokens: 5,
     toolCalls: 4,
+    verified: true,
   },
 };
 

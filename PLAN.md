@@ -126,13 +126,15 @@ Fini quand : l’analyste trouve la majorité des défauts plantés, et aucun pl
 
 Objectif : un second regard indépendant, puis un ordre calculé par le code.
 
-- [ ] **Agent vérificateur** au contexte neuf : mêmes outils, verdict `keep` / `revise` / `reject` par candidate, avec motif.
-- [ ] **Boucle de révision** : une suggestion révisée repasse la porte, une seule fois ; échec = rejet.
-- [ ] **Score de priorité en code** (inspiré d’ICE : impact, confiance, facilité), bonus si visible sans défiler sur mobile, coupe à 10.
-- [ ] **Tests du score** : mêmes entrées = même ordre.
-- [ ] Mesurer avec `pnpm eval` ce que le vérificateur rejette, et relire ces rejets à la main pour vérifier qu’ils sont justes.
+- [x] **Agent vérificateur** au contexte neuf : mêmes outils, verdict `keep` / `revise` / `reject` par candidate, avec motif.
+    - Fait au plus simple (`apps/api/src/llm/verifier.ts`) : un seul appel, sans outils, qui reçoit chaque suggestion avec le texte complet des éléments visés et cités ; verdict garder / rejeter avec motif. S'il échoue, les suggestions sont rendues non vérifiées (`meta.verified: false`) plutôt que l'analyse perdue.
+- [ ] **Boucle de révision** : une suggestion révisée repasse la porte, une seule fois ; échec = rejet. (Coupé : pas de verdict « réviser ».)
+- [x] **Score de priorité en code** (inspiré d’ICE : impact, confiance, facilité), bonus si visible sans défiler sur mobile, coupe à 10.
+    - Fait plus simple (`apps/api/src/analysis/rank.ts`) : impact, puis mobile avant ordinateur, puis position dans la page ; coupe à 10.
+- [x] **Tests du score** : mêmes entrées = même ordre.
+- [ ] Mesurer avec `pnpm eval` ce que le vérificateur rejette, et relire ces rejets à la main pour vérifier qu’ils sont justes. (Coupé avec la phase 3 ; rejets relus sur les essais réels.)
 
-- [ ] **Retour des essais : fidélité des reformulations.** Une citation exacte ne suffit pas : la reformulation ne doit rien affirmer de plus que la page (constaté : « notre usine Bonne Nouvelle » alors que la page présente Bonne Nouvelle comme une entité distincte).
+- [x] **Retour des essais : fidélité des reformulations.** Une citation exacte ne suffit pas : la reformulation ne doit rien affirmer de plus que la page (constaté : « notre usine Bonne Nouvelle » alors que la page présente Bonne Nouvelle comme une entité distincte).
 
 Fini quand : le pipeline complet tourne sur les fixtures, et les rejets du vérificateur sont majoritairement justifiés à la relecture.
 
@@ -206,4 +208,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 5 : un vérificateur simple (un second regard du modèle sur chaque suggestion gardée, verdict garder / rejeter avec motif) et un ordre calculé en code.
+**Prochaine étape concrète :** phase 6, base de l'interface : étapes affichées pendant l'attente, un message par erreur, les 10 suggestions présentées en cartes lisibles, texte toujours rendu comme texte.

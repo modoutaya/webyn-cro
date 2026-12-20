@@ -1,6 +1,8 @@
 import type { AnalysisResult, ErrorCode } from "@webyn-cro/shared";
 import { CaptureError, type PageSnapshot } from "../capture/capture";
 import { LlmError, type GenerateSuggestions } from "../llm/openai";
+import type { Verify } from "../llm/verifier";
+import { rankSuggestions } from "./rank";
 import { validateSuggestions } from "./validate";
 
 /** HTTP status returned for each error code. */
@@ -38,12 +40,13 @@ export class AnalysisError extends Error {
 export type AnalyzeDeps = {
   capture: (url: string) => Promise<PageSnapshot>;
   generate: GenerateSuggestions;
+  verify: Verify;
   now?: () => number;
 };
 
 export type AnalyzeUrl = (url: string) => Promise<AnalysisResult>;
 
-/** Pipeline: capture the page, let the agent analyse it, then filter its output (validate.ts). */
+/** Pipeline: capture, agent analysis, code checks (validate.ts), verifier, order (rank.ts). */
 export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
   const now = deps.now ?? Date.now;
 
@@ -74,11 +77,14 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
       }
       throw error;
     }
-    const finished = now();
-
+    // Code checks first (cheap, exact), then the verifier on what is left, then the order.
     const gate = validateSuggestions(snapshot, generation.suggestions);
-    const suggestions = gate.suggestions;
-    const rejected = [...generation.rejected, ...gate.rejected];
+    const review = await deps.verify(snapshot, gate.suggestions);
+    const suggestions = rankSuggestions(snapshot, review.suggestions);
+    const rejected = [...generation.rejected, ...gate.rejected, ...review.rejected];
+    const finished = now();
+    const tokens = (key: "inputTokens" | "outputTokens") =>
+      generation.usage ? generation.usage[key] + (review.usage?.[key] ?? 0) : null;
 
     return {
       page: {
@@ -95,9 +101,10 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
         durationMs: finished - started,
         captureMs: captured - started,
         llmMs: finished - captured,
-        inputTokens: generation.usage?.inputTokens ?? null,
-        outputTokens: generation.usage?.outputTokens ?? null,
+        inputTokens: tokens("inputTokens"),
+        outputTokens: tokens("outputTokens"),
         toolCalls: generation.toolCalls,
+        verified: review.verified,
       },
     };
   };

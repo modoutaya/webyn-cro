@@ -45,6 +45,8 @@ export const AnalysisResult = z.object({
     outputTokens: z.number().int().nonnegative().nullable(),
     /** Tools the analyst agent called to read the page. */
     toolCalls: z.number().int().nonnegative(),
+    /** False when the verifier could not run: the suggestions are unverified. */
+    verified: z.boolean(),
   }),
 });
 export type AnalysisResult = z.infer<typeof AnalysisResult>;

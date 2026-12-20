@@ -13,6 +13,7 @@ const okResult = {
     inputTokens: null,
     outputTokens: null,
     toolCalls: 0,
+    verified: true,
   },
 };
 
