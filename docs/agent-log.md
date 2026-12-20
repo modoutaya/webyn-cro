@@ -246,3 +246,15 @@ refuser (et quand le site est injoignable). Toute la suite passe avec les deux b
 - 156 tests, chacun des nouveaux vérifié en échec sur l'ancien code.
 - Décision de Mamadou : `BLOCKED_URL` et `UNREACHABLE` restent distincts (message utile au
   marchand), en acceptant qu'ils révèlent si un nom existe dans le DNS interne du serveur.
+
+## 2026-12-20 · Passage à Node 26
+
+Node 22 avait été choisi en phase 0 sans vérifier la LTS courante. Passage à Node 26 (LTS) :
+image `node:26-bookworm-slim`, `engines.node` à `>=26`, `@types/node` 26, lockfile régénéré.
+
+- Compatibilité vérifiée avant le changement : Vite, Vitest, Playwright, tsx, TypeScript et pnpm
+  acceptent Node 26 (champs `engines`).
+- Vérifié sous Node 26.15.1 : `pnpm check` (156 tests) avec les deux binaires de Chromium, `pnpm
+  install --frozen-lockfile`, démarrage de l'API (`/health` → 200), build du front.
+- Image Docker vérifiée par Mamadou : `node --version` → `v26.15.1` dans le conteneur, et
+  `pnpm check` (156 tests) dans l'image reconstruite, avec le headless shell de Playwright.
