@@ -9,7 +9,16 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Bag",
   truncated: false,
-  blocks: [{ elementId: "e1", sectionId: "s1", tag: "h1", text: "Bag" }],
+  sections: [{ sectionId: "s1", name: "Bag", box: { x: 0, y: 0, width: 390, height: 600 } }],
+  blocks: [
+    {
+      elementId: "e1",
+      sectionId: "s1",
+      role: "heading",
+      text: "Bag",
+      box: { x: 16, y: 20, width: 300, height: 40 },
+    },
+  ],
 };
 
 /** Clock returning 1000, 1400, 1900: capture takes 400 ms, the LLM call 500 ms. */

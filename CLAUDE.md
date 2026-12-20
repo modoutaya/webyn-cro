@@ -11,6 +11,8 @@ et l'ordre des sections.
 - Architecture : `docs/architecture.md` (à lire avant toute modification structurante).
 - Plan et avancement : `PLAN.md` (cocher les tâches terminées).
 - Pages cibles : `docs/target-pages.md`.
+- Proxy de sortie (SSRF) : `docs/egress-proxy.md`.
+- De la page web au PageModel : `docs/page-model.md`.
 - Journal d'usage de l'agent de code : `docs/agent-log.md` (y ajouter une entrée par session).
 
 ## Structure
