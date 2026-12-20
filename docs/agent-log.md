@@ -371,3 +371,17 @@ essais par page).
   temps ; séparée en une fonction pure (le motif) et une boucle (la décision).
 - Chaque règle vérifiée par mutation. 214 tests.
 
+## 2026-12-21 · Phase 5 : vérificateur et ordre
+
+- Essai réel de la porte (Le Slip Français) : 8 suggestions, 0 rejet ; le modèle a respecté la
+  règle des nombres annoncée dans le prompt. Reste un défaut que le code ne voit pas : « (709) »,
+  généré par l'application d'avis, réécrit en texte figé.
+- Vérificateur (`verifier.ts`) : un appel sans outils, contexte neuf, chaque suggestion avec le
+  texte complet des éléments visés et cités ; rejette une affirmation non soutenue, une valeur
+  générée, un lien qui perdrait son rôle, une reformulation sans effet, un doublon de thème. En
+  cas d'échec, suggestions rendues non vérifiées (`meta.verified`).
+- Ordre (`rank.ts`) : impact, mobile avant ordinateur, position dans la page ; coupe à 10.
+- Deux versions relues avant livraison et simplifiées : une erreur levée pour être rattrapée
+  aussitôt, un filtrage des rejets en deux passes. Une mutation invalide (syntaxe cassée) avait
+  semblé passer ; refaite. 224 tests.
+
