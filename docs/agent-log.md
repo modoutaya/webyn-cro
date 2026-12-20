@@ -258,3 +258,19 @@ image `node:26-bookworm-slim`, `engines.node` à `>=26`, `@types/node` 26, lockf
   install --frozen-lockfile`, démarrage de l'API (`/health` → 200), build du front.
 - Image Docker vérifiée par Mamadou : `node --version` → `v26.15.1` dans le conteneur, et
   `pnpm check` (156 tests) dans l'image reconstruite, avec le headless shell de Playwright.
+
+## 2026-12-20 · Phase 2b, étape 1 : structure et sections nommées
+
+Observation des 3 pages réelles dans le navigateur intégré avant d'écrire le code
+(`docs/page-model.md` détaille la méthode et ses raisons).
+
+- Trouvé : la capture par liste de balises perdait 9 à 12 % du texte visible, dont le prix sur
+  les 3 pages (`<span>`/`<div>`). Remplacée par les blocs d'affichage réels.
+- Trouvé : sur Le Slip Français, tout le contenu était une seule section (`<main>` enveloppé dans
+  un `<div>`), cause des « 9 suggestions sur 9 dans la même section ».
+- Trouvé : sur Allbirds, 4 sections sur 10 restaient invisibles sans défilement (animations
+  d'apparition). La capture fait désormais défiler la page.
+- PageModel dans `capture/page-model.ts` : blocs avec rôle et position, sections nommées ;
+  prompt présenté section par section, éléments côte à côte sur une même ligne.
+- Réécrit une fois pour la lisibilité (un seul passage sur la page, une seule règle de sections),
+  à même comportement. 166 tests ; le code a tourné sur les 3 vraies pages.
