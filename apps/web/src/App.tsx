@@ -1,16 +1,16 @@
-import type { AnalysisResult, SuggestionDraft } from "@webyn-cro/shared";
+import type { AnalysisProgress, AnalysisResult, SuggestionDraft } from "@webyn-cro/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ERROR_COPY, requestAnalysis, type AnalyzeOutcome } from "./api";
 
 /**
- * Phase 1 walking skeleton UI: URL field, analysis, raw suggestion list.
+ * UI: URL field, live progress of the analysis (server-sent events), suggestion list.
  * UI copy stays in French: the end user is a French-speaking merchant.
  * All page-derived text is rendered as React text nodes (escaped), never as HTML.
  */
 
 type State =
   | { status: "idle" }
-  | { status: "loading"; startedAt: number }
+  | { status: "loading"; startedAt: number; progress: AnalysisProgress[] }
   | { status: "done"; result: AnalysisResult }
   | { status: "error"; outcome: Extract<AnalyzeOutcome, { ok: false }> };
 
@@ -31,9 +31,18 @@ export function App() {
     event.preventDefault();
     controller.current?.abort();
     controller.current = new AbortController();
-    setState({ status: "loading", startedAt: Date.now() });
+    setState({ status: "loading", startedAt: Date.now(), progress: [] });
+    const onProgress = (progress: AnalysisProgress) =>
+      setState((previous) =>
+        previous.status === "loading"
+          ? { ...previous, progress: [...previous.progress, progress] }
+          : previous,
+      );
     try {
-      const outcome = await requestAnalysis(url.trim(), controller.current.signal);
+      const outcome = await requestAnalysis(url.trim(), {
+        signal: controller.current.signal,
+        onProgress,
+      });
       setState(
         outcome.ok ? { status: "done", result: outcome.result } : { status: "error", outcome },
       );
@@ -67,7 +76,9 @@ export function App() {
         </button>
       </form>
 
-      {state.status === "loading" && <Waiting startedAt={state.startedAt} />}
+      {state.status === "loading" && (
+        <Waiting startedAt={state.startedAt} progress={state.progress} />
+      )}
 
       {state.status === "error" && (
         <p role="alert" style={{ color: "#b00020" }}>
@@ -80,17 +91,33 @@ export function App() {
   );
 }
 
-function Waiting({ startedAt }: { startedAt: number }) {
+const STEP_LABEL: Record<AnalysisProgress["step"], string> = {
+  capture: "Ouverture de la page, sur mobile et sur ordinateur",
+  analysis: "Analyse de la page par l'agent",
+  reading: "Lecture",
+  verification: "Vérification des suggestions",
+};
+
+/** The real steps of the analysis, streamed by the API, with the time elapsed. */
+function Waiting({ startedAt, progress }: { startedAt: number; progress: AnalysisProgress[] }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setElapsed(Math.round((Date.now() - startedAt) / 1000)), 1000);
     return () => clearInterval(timer);
   }, [startedAt]);
   return (
-    <p aria-live="polite">
-      Analyse en cours ({elapsed} s). Nous ouvrons la page puis l'analysons, cela peut prendre une
-      minute.
-    </p>
+    <section aria-live="polite">
+      <p>Analyse en cours ({elapsed} s). Cela prend environ une minute.</p>
+      <ol style={{ paddingLeft: 20, color: "#555" }}>
+        {progress.map((step, index) => (
+          <li key={index} style={{ fontWeight: index === progress.length - 1 ? 600 : 400 }}>
+            {STEP_LABEL[step.step]}
+            {step.detail ? ` : ${step.detail}` : ""}
+            {index === progress.length - 1 ? "…" : " ✓"}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

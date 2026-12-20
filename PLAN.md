@@ -144,8 +144,10 @@ Objectif : répondre aux trois cas nommés par l’énoncé : l’attente, l’e
 
 P0 :
 
-- [ ] **Analyse en job asynchrone** : `POST /analyses` renvoie un identifiant ; `GET /analyses/:id/events` diffuse la progression en SSE (flux d’événements serveur → navigateur).
-- [ ] **Étapes réelles affichées** pendant l’attente, capture mobile montrée dès qu’elle existe.
+- [x] **Analyse en job asynchrone** : `POST /analyses` renvoie un identifiant ; `GET /analyses/:id/events` diffuse la progression en SSE (flux d’événements serveur → navigateur).
+    - Fait plus simple (étape 6a) : la réponse de `POST /analyses` elle-même est un flux SSE quand le navigateur le demande (`Accept: text/event-stream`) : étapes, puis résultat ou erreur. Pas de stockage de tâches ni d'identifiant. Sans cet en-tête, réponse JSON comme avant. Vérifié : le proxy de Vite transmet les événements au fil de l'eau.
+- [x] **Étapes réelles affichées** pendant l’attente, capture mobile montrée dès qu’elle existe.
+    - Fait sans capture d'écran (coupée) : ouverture de la page, analyse, chaque section lue ou recherche faite par l'agent, vérification, avec le temps écoulé.
 - [ ] **Message clair par type d’erreur**, et résultats partiels marqués comme tels.
     - Fait en partie (phases 1 et 2a) : un message en français par code d'erreur. Reste les résultats partiels.
 - [ ] **Cartes de suggestions** groupées par priorité, encart « Commencez par ces 3 », avant / après avec bouton « Copier ».
@@ -208,4 +210,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 6, base de l'interface : étapes affichées pendant l'attente, un message par erreur, les 10 suggestions présentées en cartes lisibles, texte toujours rendu comme texte.
+**Prochaine étape concrète :** phase 6, étape 6b : les suggestions en cartes lisibles (section par son nom, écran, impact, avant / après, bouton « Copier »), un message par erreur vérifié pour chaque code, et le test XSS (texte toujours rendu comme texte).

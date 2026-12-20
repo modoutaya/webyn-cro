@@ -99,6 +99,19 @@ describe("createAgent", () => {
     expect(result.toolCalls).toBe(1);
   });
 
+  it("reports each tool call as a reading step, naming the section or the search", async () => {
+    const call = vi
+      .fn<AgentModelCall>()
+      .mockResolvedValueOnce(asksFor("r1", READ_S1, ["c2", "search_text", '{"query":"livraison"}']))
+      .mockResolvedValueOnce(answer);
+    const progress = vi.fn();
+    await createAgent({ model: "m", call, limits: LIMITS })(snapshot, progress);
+    expect(progress.mock.calls.map(([event]) => event)).toEqual([
+      { step: "reading", detail: "Sac à dos" },
+      { step: "reading", detail: "« livraison »" },
+    ]);
+  });
+
   it("forces the final answer on the last turn", async () => {
     const call = vi.fn<AgentModelCall>().mockResolvedValue(asksFor("r", READ_S1));
     call.mockImplementation(async ({ toolChoice }) =>

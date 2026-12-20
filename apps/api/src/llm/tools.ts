@@ -36,6 +36,28 @@ export const TOOLS = [
 
 const asData = (content: string) => [DATA_OPEN, content, DATA_CLOSE].join("\n");
 
+/** Longest progress detail sent to the browser. */
+export const MAX_DETAIL = 80;
+
+/** What a tool call reads, for the progress shown to the merchant: a section name or a search. */
+export function describeToolCall(snapshot: PageSnapshot, name: string, rawArguments: string) {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawArguments);
+  } catch {
+    return undefined;
+  }
+  const section = ReadSectionArgs.safeParse(parsed);
+  const search = SearchTextArgs.safeParse(parsed);
+  const detail =
+    name === "read_section" && section.success
+      ? snapshot.sections.find((s) => s.sectionId === section.data.sectionId)?.name
+      : name === "search_text" && search.success
+        ? `« ${search.data.query} »`
+        : undefined;
+  return detail?.slice(0, MAX_DETAIL);
+}
+
 /** Runs a tool asked for by the model. Errors are answers too: the model can correct itself. */
 export function runTool(snapshot: PageSnapshot, name: string, rawArguments: string): string {
   let parsed: unknown;

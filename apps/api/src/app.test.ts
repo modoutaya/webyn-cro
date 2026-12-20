@@ -47,7 +47,60 @@ describe("API", () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual(result);
-    expect(analyze).toHaveBeenLastCalledWith("https://shop.example/p");
+    expect(analyze).toHaveBeenLastCalledWith("https://shop.example/p", undefined);
+  });
+
+  /** Events of a server-sent event stream: [event, data]. */
+  const eventsOf = (payload: string) =>
+    payload
+      .split("\n\n")
+      .filter(Boolean)
+      .map((frame) => {
+        const [event = "", data = ""] = frame.split("\n").map((line) => line.replace(/^\w+: /, ""));
+        return [event, JSON.parse(data) as unknown];
+      });
+  const stream = (payload: Record<string, unknown>) =>
+    app.inject({
+      method: "POST",
+      url: "/analyses",
+      headers: { accept: "text/event-stream" },
+      payload,
+    });
+
+  it("POST /analyses streams progress events, then the result", async () => {
+    analyze.mockImplementationOnce(async (_url, onProgress) => {
+      onProgress({ step: "capture" });
+      onProgress({ step: "reading", detail: "Avis clients" });
+      return result;
+    });
+    const response = await stream({ url: "https://shop.example/p" });
+    expect(response.headers["content-type"]).toBe("text/event-stream; charset=utf-8");
+    expect(eventsOf(response.payload)).toEqual([
+      ["progress", { step: "capture" }],
+      ["progress", { step: "reading", detail: "Avis clients" }],
+      ["result", result],
+    ]);
+  });
+
+  it("POST /analyses streams an error event with the public message only", async () => {
+    analyze.mockRejectedValueOnce(new AnalysisError("TIMEOUT", "internal detail: host 10.0.0.3"));
+    const response = await stream({ url: "https://shop.example/p" });
+    expect(eventsOf(response.payload)).toEqual([
+      ["error", { error: { code: "TIMEOUT", message: "The page took too long to load" } }],
+    ]);
+    analyze.mockRejectedValueOnce(new Error("internal detail: stack trace"));
+    const unexpected = await stream({ url: "https://shop.example/p" });
+    expect(eventsOf(unexpected.payload)).toEqual([
+      ["error", { error: { code: "INTERNAL_ERROR", message: "Internal server error" } }],
+    ]);
+  });
+
+  it("POST /analyses refuses an invalid URL before streaming", async () => {
+    const response = await stream({ url: "file:///etc/passwd" });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({
+      error: { code: "INVALID_URL", message: expect.any(String) },
+    });
   });
 
   it.each([{}, { url: "file:///etc/passwd" }, { url: 42 }])(

@@ -1,4 +1,4 @@
-import { SuggestionDraft } from "@webyn-cro/shared";
+import { SuggestionDraft, type AnalysisProgress } from "@webyn-cro/shared";
 import type { PageSnapshot } from "../capture/capture";
 import { LlmAnalysisOutput } from "./schema";
 
@@ -29,7 +29,10 @@ export type GenerationResult = {
   toolCalls: number;
 };
 
-export type GenerateSuggestions = (snapshot: PageSnapshot) => Promise<GenerationResult>;
+export type GenerateSuggestions = (
+  snapshot: PageSnapshot,
+  onProgress?: (progress: AnalysisProgress) => void,
+) => Promise<GenerationResult>;
 
 /** The subset of a Responses API result that this module and the agent read. */
 export type ParsedResponse = {
