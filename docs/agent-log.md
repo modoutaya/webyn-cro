@@ -341,3 +341,19 @@ essais par page).
   (prix converti par la page). Secours ajouté : le texte « prix seul » le plus haut avec une
   devise, quand aucun texte ne montre un montant des données. 196 tests.
 
+## 2026-12-20 · Recentrage, puis phase 4a : l'agent
+
+- Recentrage décidé avec Mamadou : l'exercice est prévu pour 4 h, la capture avait pris
+  l'essentiel du temps. On s'en tient à l'énoncé ; le reste devient des pistes (`PLAN.md`,
+  ligne de coupe).
+- Vérifié dans le SDK OpenAI 7.80 avant de concevoir : outils déclarés par `zodResponsesFunction`,
+  demandes en `function_call`, résultats en `function_call_output`, `tool_choice: "none"` pour
+  forcer la réponse ; `max_tool_calls` ne vaut que pour les outils intégrés d'OpenAI, d'où un
+  plafond dans notre code. Non vérifiable hors ligne : outils et sortie structurée dans la même
+  requête (autorisé par les types), à confirmer par un appel réel.
+- L'agent reçoit le plan de la page et les faits, lit avec `read_section` et `search_text`, et
+  répond quand il ne demande plus d'outil. Plafonds : 6 tours, 20 appels d'outils, 60 s. La
+  conversation est gardée par l'API (`previous_response_id`) : on n'envoie que les résultats.
+- Tests sans réseau (modèle simulé), vérifiés par mutation : conversation gardée, réponse
+  forcée, plafond d'outils, plafond de durée. 206 tests.
+

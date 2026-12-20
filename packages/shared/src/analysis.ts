@@ -43,6 +43,8 @@ export const AnalysisResult = z.object({
     llmMs: z.number().nonnegative(),
     inputTokens: z.number().int().nonnegative().nullable(),
     outputTokens: z.number().int().nonnegative().nullable(),
+    /** Tools the analyst agent called to read the page. */
+    toolCalls: z.number().int().nonnegative(),
   }),
 });
 export type AnalysisResult = z.infer<typeof AnalysisResult>;

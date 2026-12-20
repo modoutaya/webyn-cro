@@ -1,8 +1,5 @@
 import { SuggestionDraft } from "@webyn-cro/shared";
-import type OpenAI from "openai";
-import { zodTextFormat } from "openai/helpers/zod";
 import type { PageSnapshot } from "../capture/capture";
-import { SYSTEM_PROMPT, renderUserPrompt } from "./prompt";
 import { LlmAnalysisOutput } from "./schema";
 
 export type LlmErrorCode = "LLM_REFUSED" | "LLM_INCOMPLETE" | "LLM_ERROR";
@@ -28,27 +25,28 @@ export type GenerationResult = {
   rejected: RejectedSuggestion[];
   model: string;
   usage: Usage | null;
+  /** Tools called by the agent before answering. */
+  toolCalls: number;
 };
 
 export type GenerateSuggestions = (snapshot: PageSnapshot) => Promise<GenerationResult>;
 
-/** The subset of a Responses API result that this module reads. */
+/** The subset of a Responses API result that this module and the agent read. */
 export type ParsedResponse = {
+  id?: string | undefined;
   status?: string | null | undefined;
   incomplete_details?: { reason?: string | null | undefined } | null | undefined;
   output: ReadonlyArray<{
     type: string;
     content?: ReadonlyArray<{ type: string; refusal?: string | undefined }> | undefined;
+    // Tool request ("function_call" items).
+    call_id?: string | null | undefined;
+    name?: string | null | undefined;
+    arguments?: unknown;
   }>;
   output_parsed: unknown;
   usage?: { input_tokens: number; output_tokens: number } | null | undefined;
 };
-
-export type ModelCall = (request: {
-  model: string;
-  system: string;
-  user: string;
-}) => Promise<ParsedResponse>;
 
 /** Turns a raw model response into suggestions, or a typed error. */
 export function interpretResponse(response: ParsedResponse, model: string): GenerationResult {
@@ -87,35 +85,5 @@ export function interpretResponse(response: ParsedResponse, model: string): Gene
   const usage = response.usage
     ? { inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens }
     : null;
-  return { suggestions, rejected, model, usage };
-}
-
-/** Single-call suggestion generator. The model call is injected so it can be tested offline. */
-export function createGenerator(options: { model: string; call: ModelCall }): GenerateSuggestions {
-  const { model, call } = options;
-  return async (snapshot) => {
-    let response: ParsedResponse;
-    try {
-      response = await call({ model, system: SYSTEM_PROMPT, user: renderUserPrompt(snapshot) });
-    } catch (error) {
-      if (error instanceof LlmError) throw error;
-      const message = error instanceof Error ? error.message : String(error);
-      throw new LlmError("LLM_ERROR", `Model call failed: ${message}`, { cause: error });
-    }
-    return interpretResponse(response, model);
-  };
-}
-
-/** Thin adapter over the OpenAI Responses API with structured output. */
-export function openAiModelCall(client: OpenAI, options: { maxOutputTokens: number }): ModelCall {
-  return ({ model, system, user }) =>
-    client.responses.parse({
-      model,
-      input: [
-        { role: "system", content: system },
-        { role: "user", content: user },
-      ],
-      text: { format: zodTextFormat(LlmAnalysisOutput, "cro_analysis") },
-      max_output_tokens: options.maxOutputTokens,
-    });
+  return { suggestions, rejected, model, usage, toolCalls: 0 };
 }
