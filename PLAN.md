@@ -108,10 +108,13 @@ Objectif : remplacer l’appel LLM unique par un agent qui inspecte la page avec
 
 - [ ] **Porte de validation** : schéma, identifiants existants, citations retrouvées telles quelles dans le texte visible, type d’action autorisé, pas d’URL / e-mail / numéro absents de la page, dédoublonnage. Chaque rejet garde son motif. Tests unitaires sur des suggestions fabriquées à la main.
     - Fait en partie (étape 2b-2) : schéma et longueurs (phase 1), élément visé existant dans la page (sinon rejet avec motif). Reste le reste de la liste.
-- [ ] **Outils en lecture seule** sur le snapshot : `get_section`, `get_element`, `search_text`, `get_facts`, `view_screenshot`, `submit_candidates`. Tests unitaires sans LLM.
-- [ ] **Boucle d’agent écrite à la main** : appels successifs au LLM tant qu’il demande des outils, avec plafonds (appels d’outils, tokens, durée). À la limite : appel forcé à `submit_candidates`.
-- [ ] **Prompt système de l’analyste** : rôle, périmètre du marchand, grille CRO (LIFT), contenu de la page balisé comme données non fiables.
-- [ ] Comparer avec le squelette via `pnpm eval` : rappel et taux de rejet doivent s’améliorer.
+- [x] **Outils en lecture seule** sur le snapshot : `get_section`, `get_element`, `search_text`, `get_facts`, `view_screenshot`, `submit_candidates`. Tests unitaires sans LLM.
+    - Fait au plus simple (étape 4a) : `read_section` et `search_text`. Les faits sont dans le message de départ (pas d'outil), la réponse finale passe par la sortie structurée (pas de `submit_candidates`), pas de capture d'écran (coupé).
+- [x] **Boucle d’agent écrite à la main** : appels successifs au LLM tant qu’il demande des outils, avec plafonds (appels d’outils, tokens, durée). À la limite : appel forcé à `submit_candidates`.
+    - Fait (étape 4a) : plafonds de 6 tours, 20 appels d'outils et 60 s ; à la limite, réponse forcée (`tool_choice: "none"`). Premier essai réel (Allbirds, 21/12) : 10 appels d'outils, 36 s d'agent, 7 suggestions, 0 rejet.
+- [x] **Prompt système de l’analyste** : rôle, périmètre du marchand, grille CRO (LIFT), contenu de la page balisé comme données non fiables.
+    - Fait sans grille LIFT : le modèle reçoit le plan de la page et les faits, et la consigne de lire avant de suggérer.
+- [ ] Comparer avec le squelette via `pnpm eval` : rappel et taux de rejet doivent s’améliorer. (Coupé avec la phase 3.)
 
 - [ ] **Retour des essais : chiffres et valeurs dynamiques.** Rejeter un texte proposé qui contient un chiffre ou un prix absent de la page (« +9 € pour les 3 ») ou qui fige une valeur générée (« AJOUTER AU PANIER — 90 € », « sur 709 avis »).
 - [ ] **Retour des essais : action selon l’origine du texte.** Texte commun : avertir des autres pages concernées ; texte d’application : renvoyer vers ses réglages plutôt que proposer un texte en dur.
@@ -202,4 +205,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 4, l'agent : une boucle écrite à la main avec 3 ou 4 outils en lecture seule (lire une section, chercher un texte, lire les faits, soumettre les suggestions) et des plafonds (appels, tokens, durée), puis la porte de validation.
+**Prochaine étape concrète :** phase 4, étape 4b : compléter la porte de validation (citations retrouvées telles quelles, texte actuel exact, section cohérente, dédoublonnage), puis la phase 5 (vérificateur simple, ordre calculé).

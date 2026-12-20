@@ -12,6 +12,7 @@ const okResult = {
     llmMs: 0,
     inputTokens: null,
     outputTokens: null,
+    toolCalls: 0,
   },
 };
 

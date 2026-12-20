@@ -107,6 +107,7 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
         llmMs: finished - captured,
         inputTokens: generation.usage?.inputTokens ?? null,
         outputTokens: generation.usage?.outputTokens ?? null,
+        toolCalls: generation.toolCalls,
       },
     };
   };

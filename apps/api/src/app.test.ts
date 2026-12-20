@@ -22,6 +22,7 @@ const result: AnalysisResult = {
     llmMs: 500,
     inputTokens: 10,
     outputTokens: 5,
+    toolCalls: 4,
   },
 };
 

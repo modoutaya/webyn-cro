@@ -7,7 +7,8 @@ import {
 } from "./analysis/analyze";
 import { capturePage } from "./capture/capture";
 import { modelFor, type Config } from "./config";
-import { createGenerator, openAiModelCall, type GenerateSuggestions } from "./llm/openai";
+import { createAgent, openAiAgentCall } from "./llm/agent";
+import type { GenerateSuggestions } from "./llm/openai";
 
 /**
  * Builds the production analyzer from the configuration.
@@ -33,9 +34,9 @@ export function createConfiguredGenerator(config: Config): GenerateSuggestions {
     return failWith("Missing environment variable OPENAI_API_KEY");
   }
   const client = createOpenAiClient(config.OPENAI_API_KEY, config);
-  return createGenerator({
+  return createAgent({
     model,
-    call: openAiModelCall(client, { maxOutputTokens: config.LLM_MAX_OUTPUT_TOKENS }),
+    call: openAiAgentCall(client, { maxOutputTokens: config.LLM_MAX_OUTPUT_TOKENS }),
   });
 }
 

@@ -70,6 +70,7 @@ describe("createAnalyzer", () => {
         rejected: [],
         model: "model-x",
         usage: null,
+        toolCalls: 0,
       }),
       now: fakeClock(),
     });
@@ -87,6 +88,7 @@ describe("createAnalyzer", () => {
       rejected: [{ id: "sug-9", reason: "howToMeasure: too long" }],
       model: "model-x",
       usage: { inputTokens: 10, outputTokens: 5 },
+      toolCalls: 3,
     });
     const analyze = createAnalyzer({
       capture: vi.fn().mockResolvedValue(snapshot),
@@ -114,6 +116,7 @@ describe("createAnalyzer", () => {
         llmMs: 500,
         inputTokens: 10,
         outputTokens: 5,
+        toolCalls: 3,
       },
     });
   });
