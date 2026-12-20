@@ -79,7 +79,7 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
         response.writeHead(200, { "content-type": "text/html" });
         response.end(`<h1>Produit</h1><script src="/app.js"></script>`);
       } else if (request.url === "/app.js") {
-        response.writeHead(200, { "content-type": "text/javascript" }).end("");
+        request.socket.destroy(); // a failed subresource on the page's own host and port
       } else if (request.url?.startsWith("/webrtc")) {
         const udpPort = new URL(request.url, "http://x").searchParams.get("port");
         response.writeHead(200, { "content-type": "text/html" });
@@ -139,7 +139,11 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
   it("captures the public page while blocking every internal subresource", async () => {
     internalHits = 0;
     const snapshot = await capture("/page");
-    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit public"]);
+    // Once per screen size.
+    expect(snapshot.blocks.map((block) => [block.viewport, block.text])).toEqual([
+      ["mobile", "Produit public"],
+      ["desktop", "Produit public"],
+    ]);
     expect(internalHits).toBe(0);
   }, 20_000);
 
@@ -203,19 +207,10 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
   }, 20_000);
 
   it("keeps a loaded page when one same-host subresource connection fails", async () => {
-    // First lookup (the page) answers 127.0.0.1; later ones (app.js) answer 127.0.0.2, where
-    // nothing listens: the script's connection fails, the page itself loaded fine.
-    let lookups = 0;
-    const snapshot = await capturePage(`http://shop.test:${publicPort}/with-script`, {
-      settleTimeoutMs: 1_000,
-      executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
-      egress: {
-        check: () => ({ allowed: true }),
-        resolve: async () => [(lookups += 1) === 1 ? "127.0.0.1" : "127.0.0.2"],
-      },
-    });
-    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit"]);
-    expect(lookups).toBeGreaterThan(1);
+    // The server cuts the connection of /app.js: the proxy records a failure on the page's own
+    // host and port, but the page itself loaded fine.
+    const snapshot = await capture("/with-script");
+    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit", "Produit"]);
   }, 20_000);
 
   it("sends no WebRTC UDP packet outside the proxy", async () => {
@@ -231,6 +226,11 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
 
   it("scrolls the page so that content faded in on scroll is captured", async () => {
     const snapshot = await capture("/fade-in");
-    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit", "Avis clients"]);
+    expect(snapshot.blocks.map((block) => block.text)).toEqual([
+      "Produit",
+      "Avis clients",
+      "Produit",
+      "Avis clients",
+    ]);
   }, 20_000);
 });

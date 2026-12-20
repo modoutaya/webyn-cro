@@ -1,4 +1,5 @@
 import type { PageSnapshot } from "../capture/capture";
+import { VIEWPORTS, type Viewport } from "@webyn-cro/shared";
 import type { PageBlock } from "../capture/page-model";
 
 /**
@@ -20,6 +21,7 @@ Rules for every suggestion:
 - For "reorder_sections", "move" and "placeAfter" are section IDs.
 - Write "element.label", "problem", "rationale" and "howToMeasure" in French, for a merchant with no CRO expertise. Be specific to this page: no generic advice.
 - In those merchant-facing texts, refer to a section by its name (e.g. la section « Avis clients »), never by its ID.
+- The page is given at two screen sizes, mobile then desktop; each ID belongs to one of them. Reference the mobile element, unless the problem exists on desktop only. Never make the same suggestion twice, once per screen size.
 - Keep texts short and complete: "element.label" under 80 characters, "problem" and "rationale" in one or two sentences (under 300 characters each), "howToMeasure" in one sentence (under 200 characters).
 - "impact" is your estimate (low, medium, high) of the effect on conversion.
 - "id" is a short unique identifier such as "sug-1".
@@ -40,15 +42,29 @@ const sameRow = (previous: PageBlock, block: PageBlock) =>
   block.box.y < previous.box.y + previous.box.height - 2 &&
   block.box.x >= previous.box.x + previous.box.width - 2;
 
+const VIEWPORT_TITLES: Record<Viewport, string> = {
+  mobile: "# Mobile (phone screen)",
+  desktop: "# Desktop (computer screen)",
+};
+
 /**
- * The page, section by section. One line per visual row: blocks laid out side by side (the
- * options of a selector, a price and its old price) share a line, separated by " | ".
+ * The page per screen size, section by section. One line per visual row: blocks laid out side by
+ * side (the options of a selector, a price and its old price) share a line, separated by " | ".
+ *   # Mobile (phone screen)
  *   ## s4 "Lot de 3 boxers en coton"
  *   [e15 text] 46,80 € | [e16 text] 55,80 €
  */
 export function renderPageContent(snapshot: Pick<PageSnapshot, "sections" | "blocks">): string {
   const lines: string[] = [];
-  for (const section of snapshot.sections) {
+  const sections = VIEWPORTS.flatMap((viewport) =>
+    snapshot.sections.filter((section) => section.viewport === viewport),
+  );
+  let viewport: Viewport | undefined;
+  for (const section of sections) {
+    if (section.viewport !== viewport) {
+      viewport = section.viewport;
+      lines.push(VIEWPORT_TITLES[viewport]);
+    }
     lines.push(`## ${section.sectionId} "${neutralize(section.name)}"`);
     let row: string[] = [];
     let previous: PageBlock | undefined;
@@ -76,7 +92,8 @@ export function renderUserPrompt(snapshot: PageSnapshot): string {
   return [
     `Product page URL: ${snapshot.finalUrl}`,
     `Page title: ${title}`,
-    "The page content below is the visible text of the page, section by section, in page order.",
+    "The page content below is the visible text of the page at two screen sizes (`# Mobile`, then",
+    "`# Desktop`), section by section, in page order.",
     'A section starts with a line `## sN "name"` (the name comes from the page).',
     "Each following line is one visual row: `[eN role] text`, with blocks laid out side by side on",
     'the same row separated by " | " (e.g. the options of a selector).',

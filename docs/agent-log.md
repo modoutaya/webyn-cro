@@ -274,3 +274,31 @@ Observation des 3 pages réelles dans le navigateur intégré avant d'écrire le
   prompt présenté section par section, éléments côte à côte sur une même ligne.
 - Réécrit une fois pour la lisibilité (un seul passage sur la page, une seule règle de sections),
   à même comportement. 166 tests ; le code a tourné sur les 3 vraies pages.
+
+## 2026-12-20 · Phase 2b, étape 2 : mobile et ordinateur
+
+- Mesuré avant de concevoir (3 pages, navigateur intégré) : sur Le Slip Français, le module
+  d'avis n'existe que sur ordinateur et une même remise s'écrit différemment (« -5% supp. dès 2 »
+  / « -5% dès 2 ») ; écarts faibles sur Allbirds et Cabaïa. Choix : un PageModel par taille,
+  identifiants continus (mobile puis ordinateur), capture des deux tailles en parallèle.
+- Défauts de l'étape 1 trouvés pendant la mesure, corrigés avec un test chacun (vérifié en échec
+  sur l'ancien code) : titres animés découpés mot par mot, liens de liste classés `text`, image
+  encodée prise pour un libellé.
+- Défilement : un écran / 150 ms ne déclenchait aucune animation sur Le Slip Français ;
+  un demi-écran / 300 ms les déclenche toutes ou presque (aléa restant documenté).
+- 172 tests, avec les deux binaires de Chromium. Durée et coût réels à mesurer sur les 3 pages.
+
+## 2026-12-20 · Correction d'une mesure
+
+L'entrée précédente affirme que le module d'avis du Slip Français n'existe que sur ordinateur.
+C'est faux : une analyse réelle après le nouveau défilement l'a lu en mobile (l'écran de l'élément
+est donné par le code). La mesure avait été faite avec l'ancien défilement, trop rapide pour ce
+module chargé à l'entrée dans l'écran. Corrigé dans `docs/page-model.md` et dans le code.
+
+Autre constat de cette analyse : deux captures de la même page ont donné 345 puis 473 blocs. Le
+contenu chargé au défilement varie d'une capture à l'autre ; à mesurer en phase 3 (plusieurs
+essais par page).
+- Trouvé par l'analyse réelle de Cabaïa : le libellé de secours d'un bouton sans texte
+  (`textContent`) incluait le contenu d'une balise `<style>`. Un bouton de question encore en
+  chargement est arrivé au modèle avec du CSS pour texte, d'où deux suggestions sans objet.
+  Corrigé (texte lu hors code et styles), test ajouté et vérifié en échec sur l'ancien code.

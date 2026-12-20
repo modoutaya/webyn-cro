@@ -1,3 +1,4 @@
+import type { Viewport } from "@webyn-cro/shared";
 import type { Page } from "playwright";
 
 /**
@@ -20,12 +21,17 @@ import type { Page } from "playwright";
 
 export type ElementRole = "heading" | "button" | "link" | "option" | "text";
 
+// The page is read at two screen sizes (VIEWPORTS, shared package): texts and content can differ
+// (tested on Le Slip Français: "-5% supp. dès 2" on desktop reads "-5% dès 2" on mobile; desktop
+// adds a menu, a breadcrumb and more photos).
+
 /** Position and size on the page, in CSS pixels, from the top-left corner of the page. */
 export type Box = { x: number; y: number; width: number; height: number };
 
 export type PageBlock = {
   elementId: string;
   sectionId: string;
+  viewport: Viewport;
   role: ElementRole;
   text: string;
   box: Box;
@@ -33,16 +39,21 @@ export type PageBlock = {
 
 export type PageSection = {
   sectionId: string;
+  viewport: Viewport;
   /** Merchant-facing name, e.g. "Avis clients"; text from the page (untrusted). */
   name: string;
   box: Box;
 };
 
+/**
+ * Both screen sizes in one model. IDs run on from one screen size to the next (mobile e1…e122,
+ * desktop e123…): an ID names one element on one screen size.
+ */
 export type PageModel = {
   title: string;
   sections: PageSection[];
   blocks: PageBlock[];
-  /** True when the page had more blocks than MAX_BLOCKS. */
+  /** True when a screen size had more blocks than MAX_BLOCKS. */
   truncated: boolean;
 };
 
@@ -59,6 +70,8 @@ type RawPage = {
   blocks: RawBlock[];
   truncated: boolean;
 };
+/** One screen size as read in the browser, before IDs are given. */
+export type ViewportCapture = RawPage & { viewport: Viewport };
 
 /**
  * Runs inside the browser (serialized by Playwright): it can only use the DOM and its argument,
@@ -97,17 +110,34 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
 
   // 1. The text of each block, in reading order (one walk over the page) ---------------------
   const BUTTON = "button,[role=button],input[type=submit],input[type=button],summary";
+  const OPTION = "label,[role=radio],[role=option]";
   const CONTROL = "a[href],button,[role=button],input[type=submit],input[type=button]";
+  /** Never text a shopper reads: code, styles, templates, drawings. */
+  const NOT_TEXT = "script,style,noscript,template,svg";
+  const isInlineLevel = (element: Element) =>
+    getComputedStyle(element).display.startsWith("inline");
 
-  /** Nearest ancestor displayed as a block. A button is one block, whatever its inner layout. */
+  /**
+   * The block a text belongs to: the nearest ancestor that takes its own place on the page.
+   * - A button or a selector option is one block, whatever its inner layout.
+   * - Inline-level boxes (inline, inline-block, inline-flex…) are pieces of a line, except a link
+   *   styled as a box (a color pill).
+   * - A block inside an inline-level box is also a piece of that line: animated titles wrap each
+   *   word in such a box ("Top" "ventes" "de" "la" "semaine" on Le Slip Français).
+   */
   const blockOf = (element: Element): Element => {
-    const button = element.closest(BUTTON);
-    if (button) return button;
+    const control = element.closest(`${BUTTON},${OPTION}`);
+    if (control) return control;
     for (let current: Element | null = element; current; current = current.parentElement) {
+      if (current === document.body) return current;
       const display = getComputedStyle(current).display;
-      if (current === document.body || (display !== "inline" && display !== "contents")) {
-        return current;
+      if (display === "contents") continue;
+      if (isInlineLevel(current)) {
+        if (display !== "inline" && current.matches("a[href]")) return current;
+        continue;
       }
+      const parent = current.parentElement;
+      if (!parent || !isInlineLevel(parent)) return current;
     }
     return document.body;
   };
@@ -121,16 +151,32 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
     return false;
   };
 
-  /** Label of a control without visible text: an icon, a color swatch, an <input> button. */
+  /** Raw text of an element, without code or styles (unlike textContent). */
+  const textWithoutCode = (element: Element): string => {
+    let text = "";
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest(NOT_TEXT)) text += node.textContent ?? "";
+    }
+    return text;
+  };
+
+  /**
+   * Label of a control without visible text: an icon, a color swatch, an <input> button. The
+   * first readable candidate wins; an address is not a label (seen: an image encoded as
+   * "data:image/svg+xml;base64,…"), nor are styles (seen on Cabaïa: a question button still
+   * loading held only a <style> and an empty placeholder).
+   */
   const labelOf = (control: Element): string =>
-    normalize(
-      (control instanceof HTMLInputElement ? control.value : "") ||
-        control.getAttribute("aria-label") ||
-        control.getAttribute("title") ||
-        control.querySelector("img[alt]")?.getAttribute("alt") ||
-        control.textContent || // screen-reader-only text
-        "",
-    );
+    [
+      control instanceof HTMLInputElement ? control.value : "",
+      control.getAttribute("aria-label"),
+      control.getAttribute("title"),
+      control.querySelector("img[alt]")?.getAttribute("alt"),
+      textWithoutCode(control), // screen-reader-only text
+    ]
+      .map((candidate) => normalize(candidate ?? ""))
+      .find((candidate) => candidate && !/^(data:|[a-z]+:\/\/|\/)/i.test(candidate)) ?? "";
 
   // Raw text keeps the page's own spaces ("code" + "." stays "code."). A space is added when
   // another block came in between two pieces of the same block ("Before<div>Middle</div>After").
@@ -150,19 +196,20 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
     NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
     {
       acceptNode: (node) =>
-        node instanceof Element && node.matches("script,style,noscript,template,svg")
+        node instanceof Element && node.matches(NOT_TEXT)
           ? NodeFilter.FILTER_REJECT // the whole subtree
           : NodeFilter.FILTER_ACCEPT,
     },
   );
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement;
-    if (node instanceof Text) {
-      if (parent && isVisible(parent) && normalize(node.data)) append(blockOf(parent), node.data);
-    } else if (node instanceof HTMLBRElement) {
-      // Raw text has no space for a line break ("TOP<br>VENTES").
-      const block = parent && isVisible(parent) ? blockOf(parent) : null;
-      if (block && textOf.has(block)) append(block, " ");
+    if (node instanceof Text || node instanceof HTMLBRElement) {
+      if (!parent || !isVisible(parent)) continue;
+      const block = blockOf(parent);
+      if (node instanceof Text && normalize(node.data)) append(block, node.data);
+      // A line break or a space-only text between two words ("TOP<br>VENTES", animated titles
+      // with one box per word) separates the words of a block that already has text.
+      else if (textOf.has(block)) append(block, " ");
     } else if (node instanceof Element && node.matches(CONTROL)) {
       if (isVisible(node) && !hasVisibleText(node)) {
         const label = labelOf(node);
@@ -215,16 +262,19 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
     return { name: name.slice(0, maxName), box: toBox(root) };
   });
 
-  const roleOf = (element: Element): ElementRole => {
+  const roleOf = (element: Element, text: string): ElementRole => {
     if (element.closest(BUTTON)) return "button";
     if (element.closest("h1,h2,h3,h4,h5,h6,[role=heading]")) return "heading";
-    if (element.closest("label,[role=radio],[role=option],select")) return "option";
+    if (element.closest(`${OPTION},select`)) return "option";
     if (element.closest("a[href]")) return "link";
+    // A block whose whole text is one link, e.g. <li><a href="/cgv">CGV</a></li>.
+    const link = element.querySelector("a[href]");
+    if (link && normalize(link.textContent ?? "") === text) return "link";
     return "text";
   };
   const blocks = kept.map(({ element, text, section }) => ({
     section,
-    role: roleOf(element),
+    role: roleOf(element, text),
     text: text.slice(0, maxText),
     box: toBox(element),
   }));
@@ -248,11 +298,14 @@ const defineNameHelper = (page: Page) => page.evaluate("globalThis.__name ??= (f
 export const SCROLL_MAX_STEPS = 40;
 
 /**
- * Scrolls down one screen at a time, then back to the top. Many themes fade content in when it
+ * Scrolls down half a screen at a time, then back to the top. Many themes fade content in when it
  * enters the screen (opacity 0 until then) or load it lazily: tested on Allbirds, 4 of 10
- * sections were invisible to a capture that does not scroll. Bounded for endless pages.
+ * sections were invisible to a capture that does not scroll. Step and pause measured on Le Slip
+ * Français (23 animated elements): one screen every 150 ms revealed none of them, half a screen
+ * every 300 ms all of them on one load and 16 of 18 on another. Bounded for endless pages
+ * (40 steps: 20 screens).
  */
-export async function scrollThroughPage(page: Page, pauseMs = 150): Promise<void> {
+export async function scrollThroughPage(page: Page, pauseMs = 300): Promise<void> {
   await defineNameHelper(page);
   await page.evaluate(
     async ({ maxSteps, pause }) => {
@@ -260,7 +313,7 @@ export async function scrollThroughPage(page: Page, pauseMs = 150): Promise<void
       for (let step = 0; step < maxSteps; step += 1) {
         const bottom = window.scrollY + window.innerHeight;
         if (bottom >= document.documentElement.scrollHeight - 2) break;
-        window.scrollBy(0, window.innerHeight);
+        window.scrollBy(0, window.innerHeight / 2);
         await wait(pause);
       }
       window.scrollTo(0, 0);
@@ -270,8 +323,8 @@ export async function scrollThroughPage(page: Page, pauseMs = 150): Promise<void
   );
 }
 
-/** Reduces a rendered page to its PageModel. Exported for tests (page.setContent). */
-export async function extractPage(page: Page): Promise<PageModel> {
+/** Reads a rendered page at its current screen size. Exported for tests (page.setContent). */
+export async function extractPage(page: Page, viewport: Viewport): Promise<ViewportCapture> {
   await defineNameHelper(page);
   const raw = await page.evaluate(readRenderedPage, {
     maxBlocks: MAX_BLOCKS,
@@ -279,26 +332,34 @@ export async function extractPage(page: Page): Promise<PageModel> {
     maxTitle: MAX_TITLE,
     maxName: MAX_SECTION_NAME,
   });
+  return { ...raw, viewport };
+}
 
-  // Keep only sections that hold at least one block, numbered s1… in page order.
+/**
+ * Gives the IDs, across screen sizes in the order given: blocks e1…, and sections s1… for the
+ * sections that hold at least one block, in page order.
+ */
+export function buildPageModel(captures: readonly ViewportCapture[]): PageModel {
   const sections: PageSection[] = [];
-  const sectionIds = new Map<number, string>();
-  const blocks: PageBlock[] = raw.blocks.map((block, index) => {
-    let sectionId = sectionIds.get(block.section);
-    if (!sectionId) {
-      sectionId = `s${sectionIds.size + 1}`;
-      sectionIds.set(block.section, sectionId);
-      const { name, box } = raw.sections[block.section] as RawPage["sections"][number];
-      sections.push({ sectionId, name, box });
+  const blocks: PageBlock[] = [];
+  for (const { viewport, sections: rawSections, blocks: rawBlocks } of captures) {
+    const sectionIds = new Map<number, string>(); // section index → ID, for this screen size
+    for (const block of rawBlocks) {
+      let sectionId = sectionIds.get(block.section);
+      if (!sectionId) {
+        sectionId = `s${sections.length + 1}`;
+        sectionIds.set(block.section, sectionId);
+        const { name, box } = rawSections[block.section] as RawPage["sections"][number];
+        sections.push({ sectionId, viewport, name, box });
+      }
+      const { role, text, box } = block;
+      blocks.push({ elementId: `e${blocks.length + 1}`, sectionId, viewport, role, text, box });
     }
-    return {
-      elementId: `e${index + 1}`,
-      sectionId,
-      role: block.role,
-      text: block.text,
-      box: block.box,
-    };
-  });
-
-  return { title: raw.title, sections, blocks, truncated: raw.truncated };
+  }
+  return {
+    title: captures[0]?.title ?? "",
+    sections,
+    blocks,
+    truncated: captures.some((capture) => capture.truncated),
+  };
 }

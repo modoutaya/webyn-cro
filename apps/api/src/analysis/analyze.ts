@@ -1,4 +1,4 @@
-import type { AnalysisResult, ErrorCode } from "@webyn-cro/shared";
+import type { AnalysisResult, AnalyzedSuggestion, ErrorCode } from "@webyn-cro/shared";
 import { CaptureError, type PageSnapshot } from "../capture/capture";
 import { LlmError, type GenerateSuggestions } from "../llm/openai";
 
@@ -75,6 +75,21 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
     }
     const finished = now();
 
+    // The screen size of a suggestion is the one of its element: an ID names one element on one
+    // screen size. An element missing from the page has none, so its suggestion is rejected.
+    const viewportOf = new Map(snapshot.blocks.map((block) => [block.elementId, block.viewport]));
+    const suggestions: AnalyzedSuggestion[] = [];
+    const rejected = [...generation.rejected];
+    for (const suggestion of generation.suggestions) {
+      const viewport = viewportOf.get(suggestion.element.id);
+      if (viewport) suggestions.push({ ...suggestion, viewport });
+      else
+        rejected.push({
+          id: suggestion.id,
+          reason: `element ${suggestion.element.id} is not in the page`,
+        });
+    }
+
     return {
       page: {
         requestedUrl: snapshot.requestedUrl,
@@ -83,8 +98,8 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
         blockCount: snapshot.blocks.length,
         truncated: snapshot.truncated,
       },
-      suggestions: generation.suggestions,
-      rejected: generation.rejected,
+      suggestions,
+      rejected,
       meta: {
         model: generation.model,
         durationMs: finished - started,
