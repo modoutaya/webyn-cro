@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-# Shared base image: Node 22 + pnpm, non-root "node" user.
-FROM node:22-bookworm-slim AS base
+# Shared base image: Node 26 (LTS) + pnpm, non-root "node" user.
+FROM node:26-bookworm-slim AS base
 RUN npm install -g pnpm@10.28.0
 WORKDIR /app
 RUN chown node:node /app
