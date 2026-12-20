@@ -46,6 +46,9 @@ export type AnalysisResult = z.infer<typeof AnalysisResult>;
 export const ErrorCode = z.enum([
   "INVALID_URL",
   "CAPTURE_FAILED",
+  "BLOCKED_URL",
+  "UNREACHABLE",
+  "BOT_PROTECTED",
   "TIMEOUT",
   "EMPTY_PAGE",
   "LLM_REFUSED",
