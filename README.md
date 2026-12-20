@@ -49,4 +49,5 @@ Project documentation is written in French.
 - [CRO agentic analyzer architecture](docs/architecture.md)
 - [Implementation plan](PLAN.md)
 - [Target pages](docs/target-pages.md)
+- [Egress proxy (SSRF protection)](docs/egress-proxy.md)
 - [Coding agent log](docs/agent-log.md)

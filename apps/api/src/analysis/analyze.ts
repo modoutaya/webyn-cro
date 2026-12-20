@@ -6,6 +6,9 @@ import { LlmError, type GenerateSuggestions } from "../llm/openai";
 const HTTP_STATUS: Record<ErrorCode, number> = {
   INVALID_URL: 400,
   CAPTURE_FAILED: 502,
+  BLOCKED_URL: 422,
+  UNREACHABLE: 502,
+  BOT_PROTECTED: 502,
   TIMEOUT: 504,
   EMPTY_PAGE: 422,
   LLM_REFUSED: 502,

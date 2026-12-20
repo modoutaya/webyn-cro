@@ -68,9 +68,11 @@ Pourquoi si tôt : on découvre en quelques heures les vrais problèmes (page qu
 
 Objectif : ce que les agents liront est propre, mesuré et sûr. Tout ici est du code déterministe, donc testable sans LLM.
 
-- [ ] **Garde SSRF** : schémas autorisés, résolution DNS, refus des plages privées et de `169.254.169.254`, contrôle à chaque redirection. Tests unitaires sur une liste d’URL malveillantes.
+- [x] **Garde SSRF** : schémas autorisés, résolution DNS, refus des plages privées et de `169.254.169.254`, contrôle à chaque redirection. Tests unitaires sur une liste d’URL malveillantes.
+    - Fait (étape 2a) par un proxy de sortie local par lequel passe tout le trafic de Chromium : l’interception de requêtes de Playwright laissait passer les redirections de la navigation principale (vérifié). Ports 80/443 seulement, adresses résolues vérifiées, connexion à l’adresse vérifiée (pas de DNS rebinding).
 - [ ] **Capture complète** : viewports mobile et desktop, délai maximal, taille maximale, fermeture des bannières cookies (meilleur effort), captures d’écran, boîtes englobantes.
 - [ ] **Erreurs typées** : `INVALID_URL`, `BLOCKED_URL`, `UNREACHABLE`, `BOT_PROTECTED`, `TIMEOUT`, `NOT_A_PRODUCT_PAGE`.
+    - Fait (étape 2a) : `BLOCKED_URL`, `UNREACHABLE`, `BOT_PROTECTED` ; `INVALID_URL` et `TIMEOUT` existaient. Reste `NOT_A_PRODUCT_PAGE`, avec la détection de page produit (étape 2b).
 - [ ] **PageModel** : sections ordonnées (`s1`…), éléments identifiés (`e1`…), **texte visible uniquement**, compteur de texte caché retiré.
 - [ ] **Faits mesurés** : prix et bouton d’achat visibles sans défiler sur mobile, nombre de boutons d’appel à l’action, contraste du bouton principal, avis, livraison, retours.
 - [ ] **Détection page produit** : JSON-LD `Product` ou bouton d’ajout au panier.

@@ -17,6 +17,9 @@ type ErrorCode = ApiError["error"]["code"];
 export const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
   INVALID_URL: "Body must be { url } with an http(s) URL without credentials",
   CAPTURE_FAILED: "The page could not be loaded",
+  BLOCKED_URL: "This address is not allowed",
+  UNREACHABLE: "The site could not be reached",
+  BOT_PROTECTED: "The site blocked automated access",
   TIMEOUT: "The page took too long to load",
   EMPTY_PAGE: "No visible text was found on the page",
   LLM_REFUSED: "The model refused to analyze this page",

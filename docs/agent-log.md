@@ -172,3 +172,77 @@ et comparée avec une ou deux autres fiches du même site.
   un simple texte. Le JSON de suivi des boutons de recommandation n'a pas pollué l'analyse.
 
 Constats reportés dans `PLAN.md` (phases 2 à 5, « Retour des essais »).
+
+## 2026-12-20 · Phase 2a : capture sûre (Claude)
+
+**Constat expérimental qui a changé la conception :** l'interception de requêtes de Playwright
+(`page.route`) ne voit pas les sauts de redirection de la navigation principale. Une page publique
+qui redirige vers `127.0.0.1:<port>/internal` a été chargée avec un statut 200 ; même résultat en
+renvoyant soi-même la réponse 3xx au navigateur. Une garde SSRF fondée sur l'interception aurait
+donc été contournable.
+
+**Produit :**
+
+- `security/address-policy.ts` : plages privées, de bouclage, link-local, métadonnées cloud,
+  IPv6 locales et IPv4 encapsulées refusées ; ports 80 et 443 seulement ; contrôle sur les
+  adresses résolues.
+- `security/egress-proxy.ts` : proxy de sortie local (CONNECT pour HTTPS, requêtes absolues pour
+  HTTP). Il résout lui-même chaque hôte, applique la politique et se connecte à l'adresse vérifiée
+  (pas de DNS rebinding). Chromium est lancé avec ce proxy et `--proxy-bypass-list=<-loopback>`.
+- Capture : erreurs `BLOCKED_URL` (redirection ou URL refusée), `UNREACHABLE` (hôte introuvable ou
+  injoignable) et `BOT_PROTECTED` (403, 429 ou page de défi anti-robots).
+- 124 tests (contre 71), dont des tests avec un serveur « interne » qui vérifient qu'il ne reçoit
+  aucune requête : redirection, image, iframe et `fetch` JavaScript.
+
+**Trouvé par les tests :** une ressource bloquée sur le même hôte que la page (autre port) était
+prise pour un blocage de la navigation. La classification compare désormais hôte et port.
+
+**Non vérifié dans cette session :** l'image Docker et la résolution DNS réelle de sites publics
+(réseau de l'agent bloqué) : à confirmer par un essai sur les 3 pages cibles.
+
+## 2026-12-20 · Simplification du proxy de sortie
+
+À la demande de Mamadou (fichier jugé difficile à lire), `egress-proxy.ts` a été restructuré en
+petites fonctions nommées (`parseConnectTarget`, `authorize`, `handleConnect`,
+`handleHttpRequest`, `track`) et les `.pipe()` croisés remplacés par `pipeline`.
+
+- Bibliothèques étudiées : `proxy-chain` permet de filtrer les destinations, mais sa
+  documentation n'offre aucun moyen de fixer l'adresse IP de connexion ; on perdrait la
+  protection contre le DNS rebinding. Écartée.
+- Option `lookup` de Node envisagée puis écartée après essai : elle n'est pas appelée quand l'hôte
+  est une adresse IP (aucun contrôle), et elle est appelée sous une forme spéciale (`all: true`).
+- Corrigé : une demande `CONNECT` vers le port 80 était traitée comme le port 443 (la cible était
+  analysée comme une URL `http://`, qui supprime le port par défaut). Test de régression ajouté.
+- Régression introduite puis corrigée pendant la réécriture : avec `pipeline`, la fermeture
+  normale d'un tunnel était journalisée comme `failed`. Seul un échec d'ouverture de connexion
+  l'est désormais ; deux tests le garantissent (vérifié : ils échouent sans le correctif).
+- 138 tests au total.
+
+## 2026-12-20 · Relecture ligne à ligne et relecture indépendante (phase 2a)
+
+**Simplifications** (relecture avec Mamadou, chaque point testé avant d'être appliqué) : fermetures
+explicites du tunnel supprimées (`pipeline` ferme déjà les deux connexions), promesses faites à la
+main remplacées par `once` (démarrage et arrêt du proxy, tests), `URL.parse` au lieu d'un
+`try/catch`, `destroy()` redondants retirés, `unbracket` partagé avec `capture.ts`.
+
+**Relecture indépendante** par un autre modèle (Sonnet), chaque constat revérifié avant correction :
+
+- WebRTC pouvait envoyer du UDP hors du proxy avec le Chromium complet : il faut deux options,
+  chaque binaire n'en respecte qu'une (mesuré : 4 paquets avec une seule, 0 avec les deux).
+- Une redirection JavaScript tardive faisait analyser la page d'erreur de Chromium ; un script du
+  même site en échec faisait échouer une page chargée. Le classement suit désormais les
+  navigations qui échouent (`requestfailed`) et a lieu aussi après la stabilisation. Ajout (trouvé
+  pendant la vérification) : une page `chrome-error://` n'est jamais analysée.
+- Proxy : adresse IPv4 préférée (Docker n'a pas d'IPv6 par défaut), aucune connexion ouverte si
+  `close()` arrive pendant la résolution DNS, quatre plages IPv6 ajoutées à la politique.
+
+**Trouvé en vérifiant le correctif proposé :** avec le _headless shell_ (binaire de production),
+une réponse `403` du proxy en HTTP simple s'affiche comme une page, sans échec de navigation ; le
+correctif ne marchait donc qu'avec le Chromium complet. Le proxy coupe désormais la connexion pour
+refuser (et quand le site est injoignable). Toute la suite passe avec les deux binaires.
+
+- Bug corrigé : en HTTP simple, le délai d'ouverture coupait une page dont l'envoi faisait une
+  pause de plus de 10 s.
+- 156 tests, chacun des nouveaux vérifié en échec sur l'ancien code.
+- Décision de Mamadou : `BLOCKED_URL` et `UNREACHABLE` restent distincts (message utile au
+  marchand), en acceptant qu'ils révèlent si un nom existe dans le DNS interne du serveur.
