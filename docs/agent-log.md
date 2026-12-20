@@ -357,3 +357,17 @@ essais par page).
 - Tests sans réseau (modèle simulé), vérifiés par mutation : conversation gardée, réponse
   forcée, plafond d'outils, plafond de durée. 206 tests.
 
+## 2026-12-21 · Étape 4b : la porte de validation
+
+- Deux analyses réelles avec l'agent (Allbirds, Le Slip Français) : 9 et 10 appels d'outils,
+  54 et 57 s, 7 suggestions chacune. Défauts relevés à la main : un prix réécrit avec un chiffre
+  inventé (« 21 € par boxer »), un lien réécrit en slogan, un même thème traité deux fois, une
+  précision inventée (« articles »).
+- Porte complétée (`validate.ts`), règles tirées de ces essais : section de l'élément, citations
+  telles quelles, texte actuel exact, réordonnancement cohérent, aucun nombre absent du texte
+  actuel ou des citations (plutôt que de toute la page : un « 21 » ailleurs, dans une date
+  d'avis, aurait laissé passer l'invention), une suggestion par cible.
+- Première version de la porte relue avant livraison : une fonction vérifiait et ajoutait en même
+  temps ; séparée en une fonction pure (le motif) et une boucle (la décision).
+- Chaque règle vérifiée par mutation. 214 tests.
+
