@@ -1,4 +1,4 @@
-import type { AnalysisResult, ErrorCode } from "@webyn-cro/shared";
+import type { AnalysisProgress, AnalysisResult, ErrorCode } from "@webyn-cro/shared";
 import { CaptureError, type PageSnapshot } from "../capture/capture";
 import { LlmError, type GenerateSuggestions } from "../llm/openai";
 import type { Verify } from "../llm/verifier";
@@ -44,14 +44,18 @@ export type AnalyzeDeps = {
   now?: () => number;
 };
 
-export type AnalyzeUrl = (url: string) => Promise<AnalysisResult>;
+export type AnalyzeUrl = (
+  url: string,
+  onProgress?: (progress: AnalysisProgress) => void,
+) => Promise<AnalysisResult>;
 
 /** Pipeline: capture, agent analysis, code checks (validate.ts), verifier, order (rank.ts). */
 export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
   const now = deps.now ?? Date.now;
 
-  return async (url) => {
+  return async (url, onProgress) => {
     const started = now();
+    onProgress?.({ step: "capture" });
 
     let snapshot: PageSnapshot;
     try {
@@ -70,7 +74,8 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
 
     let generation;
     try {
-      generation = await deps.generate(snapshot);
+      onProgress?.({ step: "analysis" });
+      generation = await deps.generate(snapshot, onProgress);
     } catch (error) {
       if (error instanceof LlmError || error instanceof AnalysisError) {
         throw new AnalysisError(error.code, error.message, { cause: error });
@@ -79,6 +84,7 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
     }
     // Code checks first (cheap, exact), then the verifier on what is left, then the order.
     const gate = validateSuggestions(snapshot, generation.suggestions);
+    onProgress?.({ step: "verification" });
     const review = await deps.verify(snapshot, gate.suggestions);
     const suggestions = rankSuggestions(snapshot, review.suggestions);
     const rejected = [...generation.rejected, ...gate.rejected, ...review.rejected];
@@ -93,6 +99,7 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
         title: snapshot.title,
         blockCount: snapshot.blocks.length,
         truncated: snapshot.truncated,
+        sectionNames: Object.fromEntries(snapshot.sections.map((s) => [s.sectionId, s.name])),
       },
       suggestions,
       rejected,
@@ -116,13 +123,13 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
  */
 export function limitConcurrency(analyze: AnalyzeUrl, maxConcurrent: number): AnalyzeUrl {
   let running = 0;
-  return async (url) => {
+  return async (url, onProgress) => {
     if (running >= maxConcurrent) {
       throw new AnalysisError("BUSY", `${running} analyses already running`);
     }
     running += 1;
     try {
-      return await analyze(url);
+      return await analyze(url, onProgress);
     } finally {
       running -= 1;
     }

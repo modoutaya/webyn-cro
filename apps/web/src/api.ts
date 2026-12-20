@@ -1,35 +1,89 @@
-import { AnalysisResult, ApiError, type ErrorCode } from "@webyn-cro/shared";
+import { AnalysisProgress, AnalysisResult, ApiError, type ErrorCode } from "@webyn-cro/shared";
 
 export type AnalyzeOutcome =
   | { ok: true; result: AnalysisResult }
   | { ok: false; code: ErrorCode | "NETWORK" | "UNEXPECTED_RESPONSE"; message: string };
 
-/** Calls POST /analyses and validates the response against the shared contract. */
-export async function requestAnalysis(url: string, signal?: AbortSignal): Promise<AnalyzeOutcome> {
+type Failure = Extract<AnalyzeOutcome, { ok: false }>;
+
+/**
+ * Calls POST /analyses and follows its progress: the API answers with server-sent events
+ * ("progress", then "result" or "error"). A JSON answer (an invalid URL is refused before any
+ * stream starts, a proxy can answer with an error page) is read as a final result or error.
+ * Every payload is validated against the shared contract.
+ */
+export async function requestAnalysis(
+  url: string,
+  options: { signal?: AbortSignal; onProgress?: (progress: AnalysisProgress) => void } = {},
+): Promise<AnalyzeOutcome> {
   let response: Response;
   try {
     response = await fetch("/api/analyses", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", accept: "text/event-stream" },
       body: JSON.stringify({ url }),
-      ...(signal ? { signal } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     return { ok: false, code: "NETWORK", message: String(error) };
   }
 
-  const body: unknown = await response.json().catch(() => null);
-  if (response.ok) {
-    const parsed = AnalysisResult.safeParse(body);
-    return parsed.success
-      ? { ok: true, result: parsed.data }
-      : { ok: false, code: "UNEXPECTED_RESPONSE", message: parsed.error.message };
+  if (!response.headers.get("content-type")?.startsWith("text/event-stream") || !response.body) {
+    const body: unknown = await response.json().catch(() => null);
+    return response.ok ? toResult(body) : toError(body, `HTTP ${response.status}`);
   }
-  const parsedError = ApiError.safeParse(body);
-  return parsedError.success
-    ? { ok: false, ...parsedError.data.error }
-    : { ok: false, code: "UNEXPECTED_RESPONSE", message: `HTTP ${response.status}` };
+
+  // Events are separated by a blank line; a chunk can end in the middle of one.
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return { ok: false, code: "NETWORK", message: "The stream ended without a result" };
+    buffer += value;
+    const frames = buffer.split("\n\n");
+    buffer = frames.pop() ?? "";
+    for (const frame of frames) {
+      const { event, data } = parseFrame(frame);
+      if (event === "progress") {
+        const progress = AnalysisProgress.safeParse(data);
+        if (progress.success) options.onProgress?.(progress.data);
+      } else if (event === "result") {
+        return toResult(data);
+      } else if (event === "error") {
+        return toError(data, "Malformed error event");
+      }
+    }
+  }
+}
+
+/** One server-sent event: its "event:" name and its "data:" parsed as JSON. */
+function parseFrame(frame: string): { event: string; data: unknown } {
+  let event = "message";
+  let data = "";
+  for (const line of frame.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) data += line.slice(5).trim();
+  }
+  try {
+    return { event, data: JSON.parse(data) };
+  } catch {
+    return { event, data: null };
+  }
+}
+
+function toResult(body: unknown): AnalyzeOutcome {
+  const parsed = AnalysisResult.safeParse(body);
+  return parsed.success
+    ? { ok: true, result: parsed.data }
+    : { ok: false, code: "UNEXPECTED_RESPONSE", message: parsed.error.message };
+}
+
+function toError(body: unknown, fallback: string): Failure {
+  const parsed = ApiError.safeParse(body);
+  return parsed.success
+    ? { ok: false, ...parsed.data.error }
+    : { ok: false, code: "UNEXPECTED_RESPONSE", message: fallback };
 }
 
 /** Merchant-facing copy (French) for each error code. */

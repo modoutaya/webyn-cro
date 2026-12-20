@@ -100,6 +100,22 @@ describe("createAnalyzer", () => {
     expect(result.rejected).toEqual([{ id: "sug-3", reason: "element e99 is not in the page" }]);
   });
 
+  it("reports its steps in order, the agent's own steps included", async () => {
+    const steps: string[] = [];
+    const analyze = createAnalyzer({
+      verify: keepAll,
+      capture: vi.fn().mockResolvedValue(snapshot),
+      generate: vi.fn().mockImplementation(async (_snapshot, onProgress) => {
+        onProgress({ step: "reading", detail: "Bag" });
+        return { suggestions: [], rejected: [], model: "m", usage: null, toolCalls: 1 };
+      }),
+    });
+    await analyze("https://shop.example/p", (progress) =>
+      steps.push(progress.detail ? `${progress.step}:${progress.detail}` : progress.step),
+    );
+    expect(steps).toEqual(["capture", "analysis", "reading:Bag", "verification"]);
+  });
+
   it("runs the verifier on what the gate kept, then orders the result", async () => {
     const verify = vi.fn<Verify>().mockImplementation(async (_page, suggestions) => ({
       suggestions: suggestions.filter((s) => s.id !== "sug-2"),
@@ -150,7 +166,7 @@ describe("createAnalyzer", () => {
 
     const result = await analyze("https://shop.example/p");
 
-    expect(generate).toHaveBeenCalledWith(snapshot);
+    expect(generate).toHaveBeenCalledWith(snapshot, undefined);
     expect(result).toEqual({
       page: {
         requestedUrl: "https://shop.example/p",
@@ -158,6 +174,7 @@ describe("createAnalyzer", () => {
         title: "Bag",
         blockCount: 3,
         truncated: false,
+        sectionNames: { s1: "Bag" },
       },
       suggestions: [],
       rejected: [{ id: "sug-9", reason: "howToMeasure: too long" }],

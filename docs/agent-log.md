@@ -385,3 +385,28 @@ essais par page).
   aussitôt, un filtrage des rejets en deux passes. Une mutation invalide (syntaxe cassée) avait
   semblé passer ; refaite. 224 tests.
 
+## 2026-12-21 · Étape 6a : progression en direct (SSE)
+
+- Choix de Mamadou : des étapes réelles poussées par le serveur, plutôt qu'estimées dans le
+  navigateur. Forme la plus simple retenue : la réponse de `POST /analyses` devient un flux SSE
+  quand le navigateur le demande (pas de tâche en arrière-plan ni d'identifiant à stocker).
+- Vérifié avant de coder : Fastify écrit la réponse au fil de l'eau et `app.inject` récupère le
+  flux entier (tests possibles) ; en HTTP réel, les événements arrivent un par un. Vérifié après :
+  le proxy de Vite les transmet aussi au fil de l'eau (faux serveur, un événement toutes les
+  300 ms, reçus à +350, +646, +948 ms).
+- Étapes : ouverture de la page, analyse, chaque outil de l'agent (nom de la section lue ou
+  recherche), vérification ; puis résultat ou erreur, avec le même message public qu'en JSON.
+- Le navigateur lit le flux avec `fetch` (EventSource ne sait faire que des GET), découpe les
+  événements même coupés entre deux morceaux, et valide chacun avec le contrat partagé. 232 tests.
+
+## 2026-12-21 · Étape 6b : les cartes de suggestions
+
+- Essai réel du flux SSE (Cabaïa, outils de développement du navigateur) : étapes reçues au fil
+  de l'eau, lectures en parallèle (5 puis 3 sections), vérification, résultat.
+- Cartes (`Suggestions.tsx`) : « Commencez par ces 3 », puis « Ensuite » ; impact, écran, section
+  par son nom (ajout de `page.sectionNames` au résultat), texte actuel et texte proposé avec
+  « Copier », réordonnancement dit en clair, avertissement si les suggestions ne sont pas
+  vérifiées.
+- Test XSS : une carte dont tous les textes contiennent `<img onerror>` et `<script>` ; vérifié en
+  échec en remplaçant un nœud texte par `dangerouslySetInnerHTML`. 237 tests.
+

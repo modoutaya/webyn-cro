@@ -144,12 +144,16 @@ Objectif : répondre aux trois cas nommés par l’énoncé : l’attente, l’e
 
 P0 :
 
-- [ ] **Analyse en job asynchrone** : `POST /analyses` renvoie un identifiant ; `GET /analyses/:id/events` diffuse la progression en SSE (flux d’événements serveur → navigateur).
-- [ ] **Étapes réelles affichées** pendant l’attente, capture mobile montrée dès qu’elle existe.
-- [ ] **Message clair par type d’erreur**, et résultats partiels marqués comme tels.
-    - Fait en partie (phases 1 et 2a) : un message en français par code d'erreur. Reste les résultats partiels.
-- [ ] **Cartes de suggestions** groupées par priorité, encart « Commencez par ces 3 », avant / après avec bouton « Copier ».
-- [ ] **Tout le texte rendu comme texte**, jamais comme HTML.
+- [x] **Analyse en job asynchrone** : `POST /analyses` renvoie un identifiant ; `GET /analyses/:id/events` diffuse la progression en SSE (flux d’événements serveur → navigateur).
+    - Fait plus simple (étape 6a) : la réponse de `POST /analyses` elle-même est un flux SSE quand le navigateur le demande (`Accept: text/event-stream`) : étapes, puis résultat ou erreur. Pas de stockage de tâches ni d'identifiant. Sans cet en-tête, réponse JSON comme avant. Vérifié : le proxy de Vite transmet les événements au fil de l'eau.
+- [x] **Étapes réelles affichées** pendant l’attente, capture mobile montrée dès qu’elle existe.
+    - Fait sans capture d'écran (coupée) : ouverture de la page, analyse, chaque section lue ou recherche faite par l'agent, vérification, avec le temps écoulé.
+- [x] **Message clair par type d’erreur**, et résultats partiels marqués comme tels.
+    - Fait : un message en français par code d'erreur (le typage impose qu'aucun code ne manque) ; des suggestions non vérifiées (vérificateur en échec) sont signalées comme telles.
+- [x] **Cartes de suggestions** groupées par priorité, encart « Commencez par ces 3 », avant / après avec bouton « Copier ».
+    - Fait (étape 6b, `apps/web/src/Suggestions.tsx`) : « Commencez par ces 3 » puis « Ensuite », dans l'ordre calculé par l'API ; impact, écran, section par son nom ; texte actuel et texte proposé avec « Copier » ; réordonnancement dit en clair (« Déplacer la section « Avis clients » juste après… »).
+- [x] **Tout le texte rendu comme texte**, jamais comme HTML.
+    - Fait : rendu React en nœuds texte ; test XSS sur une carte dont tous les textes contiennent du HTML, vérifié en échec avec `dangerouslySetInnerHTML`.
 
 P1 :
 
@@ -165,7 +169,7 @@ Fini quand : les trois cas de l’énoncé sont visibles en démo, y compris une
 Objectif : démontrer, tests à l’appui, que la page est traitée comme non fiable.
 
 - [ ] **Tests automatiques sur les pages piégées** de la phase 3 : la sortie ne contient ni l’instruction injectée, ni l’URL étrangère, et n’est pas vide sans raison.
-- [ ] **Test XSS** : une citation contenant `<script>` s’affiche comme texte.
+- [x] **Test XSS** : une citation contenant `<script>` s’affiche comme texte. (Fait à l'étape 6b.)
 - [ ] **Limites de ressources** vérifiées : page très lourde, boucle de redirections, délai dépassé.
 - [ ] **Limite de débit par IP** sur l’API.
 - [ ] Vérifier qu’aucun secret (clé d’API, variables d’environnement) n’entre dans un contexte LLM.
@@ -208,4 +212,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 6, base de l'interface : étapes affichées pendant l'attente, un message par erreur, les 10 suggestions présentées en cartes lisibles, texte toujours rendu comme texte.
+**Prochaine étape concrète :** phase 7 réduite : un test de page piégée (une instruction injectée dans le texte de la page ne doit pas être suivie), puis la phase 9 : le README d'architecture, les limites et les pistes.

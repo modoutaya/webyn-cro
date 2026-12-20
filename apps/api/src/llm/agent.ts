@@ -8,7 +8,7 @@ import {
 } from "./openai";
 import { SYSTEM_PROMPT, renderUserPrompt } from "./prompt";
 import { LlmAnalysisOutput } from "./schema";
-import { TOOLS, runTool } from "./tools";
+import { TOOLS, describeToolCall, runTool } from "./tools";
 
 /**
  * The analyst agent (phase 4): a loop written by hand. The model gets the page outline and the
@@ -60,7 +60,7 @@ export function createAgent(options: {
     }
   };
 
-  return async (snapshot) => {
+  return async (snapshot, onProgress) => {
     const started = now();
     let input: AgentInput[] = [
       { role: "system", content: SYSTEM_PROMPT },
@@ -95,6 +95,12 @@ export function createAgent(options: {
       previousResponseId = response.id ?? null;
       input = requests.map((request) => {
         toolCalls += 1;
+        const detail = describeToolCall(
+          snapshot,
+          request.name ?? "",
+          String(request.arguments ?? ""),
+        );
+        onProgress?.({ step: "reading", ...(detail ? { detail } : {}) });
         const output =
           toolCalls > limits.maxToolCalls
             ? "Tool budget used up: answer now with what you have read."

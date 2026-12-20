@@ -32,6 +32,8 @@ export const AnalysisResult = z.object({
     title: z.string(),
     blockCount: z.number().int().nonnegative(),
     truncated: z.boolean(),
+    /** Merchant-facing name of each section, by ID (page text: render as text). */
+    sectionNames: z.record(z.string(), z.string()),
   }),
   suggestions: z.array(AnalyzedSuggestion),
   /** Suggestions dropped by code checks after generation, with the reason. */
@@ -50,6 +52,16 @@ export const AnalysisResult = z.object({
   }),
 });
 export type AnalysisResult = z.infer<typeof AnalysisResult>;
+
+/**
+ * Progress of an analysis, streamed to the browser (server-sent events, phase 6):
+ * capture → analysis → reading (one per tool the agent calls) → verification.
+ * `detail` names what the agent reads (a section name or a search): page text, untrusted.
+ */
+export const AnalysisStep = z.enum(["capture", "analysis", "reading", "verification"]);
+export type AnalysisStep = z.infer<typeof AnalysisStep>;
+export const AnalysisProgress = z.object({ step: AnalysisStep, detail: z.string().optional() });
+export type AnalysisProgress = z.infer<typeof AnalysisProgress>;
 
 export const ErrorCode = z.enum([
   "INVALID_URL",
