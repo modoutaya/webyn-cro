@@ -9,6 +9,7 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Bag",
   truncated: false,
+  facts: [],
   sections: [
     {
       sectionId: "s1",

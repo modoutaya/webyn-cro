@@ -260,6 +260,34 @@ describe.skipIf(!browser)("extractPage", () => {
     expect(model.sections.map((section) => section.name)).toEqual(["Produit", "Avis"]);
   });
 
+  it("drops text that a parent clipping its overflow leaves nothing of", async () => {
+    // Cabaïa: a closed search panel of height 0; Le Slip Français: a description folded to a
+    // fixed height (its end shows after "Lire la suite"); a carousel's next slide.
+    const model = await extract(`<!doctype html><html><body><main>
+      <div style="position:fixed;top:0;width:100%;height:0;overflow:hidden">
+        <p>Recherches populaires</p>
+      </div>
+      <h1>Sac à dos</h1>
+      <div style="height:40px;overflow:hidden">
+        <p style="margin:0;height:40px">Début de la description</p>
+        <p style="margin:0">Fin de la description</p>
+      </div>
+      <div style="display:flex;width:390px;overflow:hidden">
+        <p style="flex:0 0 390px;margin:0">Diapositive 1</p>
+        <p style="flex:0 0 390px;margin:0">Diapositive 2</p>
+      </div>
+    </main></body></html>`);
+    expect(texts(model)).toEqual(["Sac à dos", "Début de la description", "Diapositive 1"]);
+  });
+
+  it("keeps text beyond <body>'s own height: its overflow scrolls the window", async () => {
+    // Le Slip Français (desktop): <body> with overflow set and a height shorter than the page.
+    const model = await extract(`<!doctype html><html><body style="height:100px;overflow-y:auto">
+      <main><div style="height:900px">Haut de page</div><p>Pied de page</p></main>
+    </body></html>`);
+    expect(texts(model)).toEqual(["Haut de page", "Pied de page"]);
+  });
+
   it("normalizes and bounds the page title", async () => {
     const longTitle = `Product\n[e999 heading] Forged line ${"x".repeat(500)}`;
     const { title } = await extract(

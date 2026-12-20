@@ -109,7 +109,7 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
       } else {
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         response.end(
-          `<title>Public</title><h1>Produit public</h1>` +
+          `<meta name="viewport" content="width=device-width"><title>Public</title><h1>Produit public</h1>` +
             `<img src="${internal}/pixel"><iframe src="${internal}/frame"></iframe>` +
             `<script>fetch("${internal}/api").catch(() => {})</script>`,
         );
@@ -143,6 +143,11 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
     expect(snapshot.blocks.map((block) => [block.viewport, block.text])).toEqual([
       ["mobile", "Produit public"],
       ["desktop", "Produit public"],
+    ]);
+    // Facts measured on each screen of the production profiles (iPhone 13, Desktop Chrome).
+    expect(snapshot.facts.map(({ viewport, screen }) => [viewport, screen])).toEqual([
+      ["mobile", { width: 390, height: 664 }],
+      ["desktop", { width: 1280, height: 720 }],
     ]);
     expect(internalHits).toBe(0);
   }, 20_000);

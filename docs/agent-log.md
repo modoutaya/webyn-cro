@@ -302,3 +302,42 @@ essais par page).
   (`textContent`) incluait le contenu d'une balise `<style>`. Un bouton de question encore en
   chargement est arrivé au modèle avec du CSS pour texte, d'où deux suggestions sans objet.
   Corrigé (texte lu hors code et styles), test ajouté et vérifié en échec sur l'ancien code.
+
+## 2026-12-20 · Étape 3a : faits mesurés (prix, bouton d'achat)
+
+- Mesuré avant de concevoir (3 pages, navigateur intégré, mobile et ordinateur) : aucun repère du
+  bouton d'achat commun aux 3 sites (Allbirds sans formulaire panier Shopify, bouton « Select A
+  Size » désactivé tant qu'aucune taille n'est choisie) ; barres d'achat fixes sur Le Slip
+  Français ; devise du prix selon la localisation du visiteur ; une phrase de livraison contenant
+  « $100 » au-dessus du prix d'Allbirds. Règles retenues et raisons : `docs/facts.md`.
+- Valeurs de contraste attendues dans les tests : les deux premières, écrites de tête par l'agent,
+  étaient fausses ; remplacées par un calcul indépendant fait hors du navigateur.
+- Tests vérifiés contre des mutations du code (règle du montant seul, ordre de mélange des fonds,
+  bouton le plus haut) : chacune fait échouer au moins un test.
+- La page de test de la capture n'avait pas de `<meta name="viewport">` : sur mobile, Chromium la
+  met en page sur 980 px et la dézoome, comme un vrai téléphone. Balise ajoutée au test.
+- `capture:check` réécrit : il appelle la vraie capture (proxy de sortie, deux tailles) et affiche
+  les faits, au lieu de dupliquer sa propre détection du bouton sans proxy.
+- 188 tests, avec les deux binaires de Chromium. Faits réels à vérifier sur les 3 pages.
+
+## 2026-12-20 · Étape 3a : deux défauts trouvés par les captures réelles
+
+- Cabaïa mobile : le bouton d'achat trouvé était un bouton d'ajout rapide d'une fenêtre de
+  recherche fermée (hauteur 0, contenu coupé). Le test de visibilité ne regardait que l'élément ;
+  le PageModel lisait aussi 20 textes de cette fenêtre. Règle ajoutée (parent qui découpe tout),
+  mesurée sur les 3 pages aux deux tailles avant d'être écrite : elle ne retire que des textes
+  invisibles, après une exception pour `<body>` trouvée par cette mesure.
+- Allbirds depuis la France : prix du JSON-LD 95 $, et la pointure « 9.5 » lue comme 95. Ma
+  première hypothèse (prix d'une autre variante) était fausse ; le script de diagnostic l'a
+  montré. Lecture des décimales corrigée.
+- Une commande de mutation ne s'appliquait pas (ligne reformatée par Prettier) : un test semblait
+  couvrir une règle sans la couvrir. Refait correctement ; test ajouté pour les éléments `fixed`.
+- 193 tests, avec les deux binaires.
+- Le Slip Français : prix lu 6300 au lieu de 63. Vérifié dans le navigateur : l'offre du `Product`
+  du thème est vide au chargement et remplie après le défilement, en centimes avec une devise
+  fausse ; le diagnostic, qui ne défile pas, ne la voyait pas. Correction : tous les montants des
+  données, le prix affiché étant le plus haut texte visible qui en montre un. 194 tests.
+- Allbirds depuis la France : le diagnostic montre « €95,95 » à 256 px pour des données à 95 USD
+  (prix converti par la page). Secours ajouté : le texte « prix seul » le plus haut avec une
+  devise, quand aucun texte ne montre un montant des données. 196 tests.
+

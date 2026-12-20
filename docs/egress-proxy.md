@@ -177,8 +177,6 @@ Le `/8` indique la taille de la plage : `127.0.0.0/8` couvre `127.0.0.0` à `127
 
 - **Pas encore essayé sur de vrais sites publics** : l'environnement de développement de l'agent
   n'avait pas accès à Internet. À confirmer avec les 3 pages cibles.
-- **Le script de diagnostic `capture:check` n'utilise pas le proxy.** C'est un outil local de
-  vérification, jamais exposé derrière l'API ; il ne doit pas le devenir.
 - **Deux codes d'erreur distincts, choix assumé.** `BLOCKED_URL` (adresse interdite) et
   `UNREACHABLE` (nom introuvable ou site injoignable) restent séparés : le marchand sait ainsi
   s'il a fait une faute de frappe ou si l'adresse est refusée. Contrepartie : en soumettant un nom

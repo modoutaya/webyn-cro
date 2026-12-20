@@ -13,6 +13,7 @@ et l'ordre des sections.
 - Pages cibles : `docs/target-pages.md`.
 - Proxy de sortie (SSRF) : `docs/egress-proxy.md`.
 - De la page web au PageModel : `docs/page-model.md`.
+- Faits mesurés : `docs/facts.md`.
 - Journal d'usage de l'agent de code : `docs/agent-log.md` (y ajouter une entrée par session).
 
 ## Structure

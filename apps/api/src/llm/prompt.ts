@@ -1,5 +1,6 @@
 import type { PageSnapshot } from "../capture/capture";
 import { VIEWPORTS, type Viewport } from "@webyn-cro/shared";
+import type { ViewportFacts } from "../capture/facts";
 import type { PageBlock } from "../capture/page-model";
 
 /**
@@ -21,6 +22,7 @@ Rules for every suggestion:
 - For "reorder_sections", "move" and "placeAfter" are section IDs.
 - Write "element.label", "problem", "rationale" and "howToMeasure" in French, for a merchant with no CRO expertise. Be specific to this page: no generic advice.
 - In those merchant-facing texts, refer to a section by its name (e.g. la section « Avis clients »), never by its ID.
+- The measured facts are exact, computed by code on the rendered page: rely on them and never contradict them (e.g. never claim the price is hidden when a fact says it is visible).
 - The page is given at two screen sizes, mobile then desktop; each ID belongs to one of them. Reference the mobile element, unless the problem exists on desktop only. Never make the same suggestion twice, once per screen size.
 - Keep texts short and complete: "element.label" under 80 characters, "problem" and "rationale" in one or two sentences (under 300 characters each), "howToMeasure" in one sentence (under 200 characters).
 - "impact" is your estimate (low, medium, high) of the effect on conversion.
@@ -84,6 +86,49 @@ export function renderPageContent(snapshot: Pick<PageSnapshot, "sections" | "blo
   return lines.join("\n");
 }
 
+const FACT_TITLES: Record<Viewport, string> = { mobile: "## Mobile", desktop: "## Desktop" };
+
+/** WCAG 2 minimum contrast for normal text (level AA). */
+const MIN_CONTRAST = 4.5;
+
+const visibility = (aboveFold: boolean) =>
+  aboveFold ? "fully visible without scrolling" : "NOT fully visible without scrolling";
+
+/**
+ * The measured facts per screen size, one line per fact:
+ *   ## Mobile (screen 390x664 px)
+ *   - Price: 90 EUR, shown on the page, fully visible without scrolling.
+ *   - Buy button "AJOUTER — 90€": NOT fully visible without scrolling; contrast 11.45:1 …
+ */
+export function renderFacts(facts: readonly ViewportFacts[]): string {
+  return facts
+    .flatMap(({ viewport, screen, price, buyButton }) => {
+      const priceLine = !price
+        ? "- Price: not given in the page's product data (JSON-LD), not measured."
+        : `- Price: ${price.amount}${price.currency ? ` ${price.currency}` : ""}, ` +
+          (price.shown
+            ? `shown on the page, ${visibility(price.aboveFold)}.`
+            : "in the page's product data, but no visible text shows it.");
+      let buttonLine = "- Buy button: no visible button with a purchase label.";
+      if (buyButton) {
+        const contrast =
+          buyButton.contrast === null
+            ? "contrast not measurable (image or gradient background)"
+            : `text/background contrast ${buyButton.contrast}:1 (WCAG asks at least ${MIN_CONTRAST}:1)`;
+        // The label is page text: JSON quoting keeps it on one line, inside its quotes.
+        buttonLine =
+          `- Buy button ${JSON.stringify(neutralize(buyButton.label))}` +
+          `${buyButton.disabled ? " (disabled)" : ""}: ${visibility(buyButton.aboveFold)}; ${contrast}.`;
+      }
+      return [
+        `${FACT_TITLES[viewport]} (screen ${screen.width}x${screen.height} px)`,
+        priceLine,
+        buttonLine,
+      ];
+    })
+    .join("\n");
+}
+
 export function renderUserPrompt(snapshot: PageSnapshot): string {
   const title = neutralize(snapshot.title);
   const notes = snapshot.truncated
@@ -92,6 +137,10 @@ export function renderUserPrompt(snapshot: PageSnapshot): string {
   return [
     `Product page URL: ${snapshot.finalUrl}`,
     `Page title: ${title}`,
+    "# Measured facts",
+    "Measured by code on the rendered page, scrolled to the top. Exact: do not contradict them.",
+    renderFacts(snapshot.facts),
+    "",
     "The page content below is the visible text of the page at two screen sizes (`# Mobile`, then",
     "`# Desktop`), section by section, in page order.",
     'A section starts with a line `## sN "name"` (the name comes from the page).',

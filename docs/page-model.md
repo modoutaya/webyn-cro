@@ -148,7 +148,14 @@ Règles complémentaires, chacune pour un cas observé :
 
 **Ce qui est exclu** (invisible pour le client) : `display:none`, `visibility:hidden`,
 opacité 0, éléments de 1 pixel (texte réservé aux lecteurs d'écran), éléments hors de l'écran
-sur le côté (tiroirs fermés), scripts et styles, champs de saisie.
+sur le côté (tiroirs fermés), scripts et styles, champs de saisie, et **ce qu'un parent découpe
+entièrement** : un parent qui coupe ce qui dépasse de lui (`overflow` autre que `visible`) et
+dont l'élément sort complètement. Mesuré sur les 3 pages, aux deux tailles d'écran, cela ne
+retire que des textes invisibles : la fenêtre de recherche fermée de Cabaïa (hauteur 0,
+20 textes), la fin d'une description repliée à 130 px sur Le Slip Français (visible après
+« Lire la suite »), des diapositives de carrousel hors cadre. Deux exceptions vérifiées :
+`<body>` ne découpe pas (son `overflow` s'applique à la fenêtre ; sans cette exception, 75 textes
+du pied de page du Slip Français disparaissaient), et un élément `fixed` échappe à ses parents.
 
 Le texte est lu **brut**, tel qu'il est écrit dans la page, sans la mise en majuscules faite par
 le CSS. C'est le texte que le marchand retrouve dans son interface d'administration.
@@ -229,8 +236,8 @@ Aucune limite ne fait échouer une analyse, mais chacune peut dégrader une sugg
   code.
 - **Les fenêtres qui couvrent la page** (bannière de cookies, choix du pays) sont capturées comme
   une section. Leur fermeture est prévue à l'étape 5 de la phase 2b.
-- **L'en-tête de Cabaïa** produit 34 blocs, peut-être un menu jugé visible à tort. Pas encore
-  vérifié.
+- **L'en-tête de Cabaïa** produisait 34 blocs. En partie expliqué : la fenêtre de recherche
+  fermée y était lue (20 textes), corrigé. Nombre de blocs restant à recompter.
 
 ## Comment c'est vérifié
 
