@@ -106,8 +106,8 @@ Fini quand : `pnpm eval` sort un tableau de résultats, même mauvais, sur le sq
 
 Objectif : remplacer l’appel LLM unique par un agent qui inspecte la page avec des outils, et filtrer sa sortie en code. La porte vient en premier : elle est déterministe et sert déjà sur la sortie du squelette.
 
-- [ ] **Porte de validation** : schéma, identifiants existants, citations retrouvées telles quelles dans le texte visible, type d’action autorisé, pas d’URL / e-mail / numéro absents de la page, dédoublonnage. Chaque rejet garde son motif. Tests unitaires sur des suggestions fabriquées à la main.
-    - Fait en partie (étape 2b-2) : schéma et longueurs (phase 1), élément visé existant dans la page (sinon rejet avec motif). Reste le reste de la liste.
+- [x] **Porte de validation** : schéma, identifiants existants, citations retrouvées telles quelles dans le texte visible, type d’action autorisé, pas d’URL / e-mail / numéro absents de la page, dédoublonnage. Chaque rejet garde son motif. Tests unitaires sur des suggestions fabriquées à la main.
+    - Fait (étapes 2b-2 et 4b, `apps/api/src/analysis/validate.ts`) : élément et section existants et cohérents, citations retrouvées telles quelles, texte actuel exact, réordonnancement entre deux sections du même écran, aucun nombre absent du texte actuel ou des citations, une suggestion par cible. Pas de contrôle des URL / e-mails : le texte proposé reste lu comme texte (phase 7).
 - [x] **Outils en lecture seule** sur le snapshot : `get_section`, `get_element`, `search_text`, `get_facts`, `view_screenshot`, `submit_candidates`. Tests unitaires sans LLM.
     - Fait au plus simple (étape 4a) : `read_section` et `search_text`. Les faits sont dans le message de départ (pas d'outil), la réponse finale passe par la sortie structurée (pas de `submit_candidates`), pas de capture d'écran (coupé).
 - [x] **Boucle d’agent écrite à la main** : appels successifs au LLM tant qu’il demande des outils, avec plafonds (appels d’outils, tokens, durée). À la limite : appel forcé à `submit_candidates`.
@@ -117,6 +117,7 @@ Objectif : remplacer l’appel LLM unique par un agent qui inspecte la page avec
 - [ ] Comparer avec le squelette via `pnpm eval` : rappel et taux de rejet doivent s’améliorer. (Coupé avec la phase 3.)
 
 - [ ] **Retour des essais : chiffres et valeurs dynamiques.** Rejeter un texte proposé qui contient un chiffre ou un prix absent de la page (« +9 € pour les 3 ») ou qui fige une valeur générée (« AJOUTER AU PANIER — 90 € », « sur 709 avis »).
+    - Fait pour les chiffres inventés (porte, étape 4b). Une valeur générée recopiée telle quelle (le prix dans le bouton) n'est pas détectée : coupé, noté comme limite.
 - [ ] **Retour des essais : action selon l’origine du texte.** Texte commun : avertir des autres pages concernées ; texte d’application : renvoyer vers ses réglages plutôt que proposer un texte en dur.
 
 Fini quand : l’analyste trouve la majorité des défauts plantés, et aucun plafond n’est dépassé sur le jeu de test.
@@ -205,4 +206,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 4, étape 4b : compléter la porte de validation (citations retrouvées telles quelles, texte actuel exact, section cohérente, dédoublonnage), puis la phase 5 (vérificateur simple, ordre calculé).
+**Prochaine étape concrète :** phase 5 : un vérificateur simple (un second regard du modèle sur chaque suggestion gardée, verdict garder / rejeter avec motif) et un ordre calculé en code.

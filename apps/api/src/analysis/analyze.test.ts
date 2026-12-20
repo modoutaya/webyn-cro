@@ -45,15 +45,16 @@ const fakeClock = () => {
 };
 
 /** A minimal valid suggestion targeting the given element. */
-const suggestionOn = (id: string, elementId: string) => ({
+/** A suggestion that passes the gate (validate.ts) for an element of the snapshot. */
+const suggestionOn = (id: string, elementId: string, sectionId = "s1", text = "Bag") => ({
   id,
-  element: { id: elementId, sectionId: "s1", label: "Élément" },
+  element: { id: elementId, sectionId, label: "Élément" },
   category: "clarity" as const,
   problem: "Problème.",
-  action: { type: "rewrite_text" as const, before: "a", after: "b" },
+  action: { type: "rewrite_text" as const, before: text, after: "Sac" },
   rationale: "Raison.",
   howToMeasure: "Mesure.",
-  evidence: [{ elementId, quote: "a" }],
+  evidence: [{ elementId, quote: text }],
   impact: "low" as const,
 });
 
@@ -64,7 +65,7 @@ describe("createAnalyzer", () => {
       generate: vi.fn().mockResolvedValue({
         suggestions: [
           suggestionOn("sug-1", "e1"),
-          suggestionOn("sug-2", "e2"),
+          suggestionOn("sug-2", "e2", "s2", "4.4 / 5"),
           suggestionOn("sug-3", "e99"),
         ],
         rejected: [],

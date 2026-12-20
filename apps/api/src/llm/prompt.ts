@@ -24,6 +24,7 @@ Rules for every suggestion:
 - Ground it in the page content you read. "element.id" and "element.sectionId" must be IDs that appear in the page content (eN and sN), and "element.sectionId" is the section that contains "element.id".
 - "evidence" quotes the page: each "quote" is copied verbatim from the text of the element it references.
 - For "rewrite_text" and "edit_button", "before" is the exact current text of the element and "after" is the proposed text, in the page's language.
+- Never put a number in "after" that is not in the element's current text or in your quotes: no computed prices, percentages or counts. Suggestions that break this rule, or whose quotes or "before" are not exact, are discarded by code.
 - For "reorder_sections", "move" and "placeAfter" are section IDs.
 - Write "element.label", "problem", "rationale" and "howToMeasure" in French, for a merchant with no CRO expertise. Be specific to this page: no generic advice.
 - In those merchant-facing texts, refer to a section by its name (e.g. la section « Avis clients »), never by its ID.
