@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestAnalysis } from "./api";
 
 const okResult = {
-  page: { requestedUrl: "u", finalUrl: "u", title: "t", blockCount: 1, truncated: false },
+  page: {
+    requestedUrl: "u",
+    finalUrl: "u",
+    title: "t",
+    blockCount: 1,
+    truncated: false,
+    sectionNames: {},
+  },
   suggestions: [],
   rejected: [],
   meta: {

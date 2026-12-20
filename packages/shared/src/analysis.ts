@@ -32,6 +32,8 @@ export const AnalysisResult = z.object({
     title: z.string(),
     blockCount: z.number().int().nonnegative(),
     truncated: z.boolean(),
+    /** Merchant-facing name of each section, by ID (page text: render as text). */
+    sectionNames: z.record(z.string(), z.string()),
   }),
   suggestions: z.array(AnalyzedSuggestion),
   /** Suggestions dropped by code checks after generation, with the reason. */

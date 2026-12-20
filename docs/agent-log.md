@@ -399,3 +399,14 @@ essais par page).
 - Le navigateur lit le flux avec `fetch` (EventSource ne sait faire que des GET), découpe les
   événements même coupés entre deux morceaux, et valide chacun avec le contrat partagé. 232 tests.
 
+## 2026-12-21 · Étape 6b : les cartes de suggestions
+
+- Essai réel du flux SSE (Cabaïa, outils de développement du navigateur) : étapes reçues au fil
+  de l'eau, lectures en parallèle (5 puis 3 sections), vérification, résultat.
+- Cartes (`Suggestions.tsx`) : « Commencez par ces 3 », puis « Ensuite » ; impact, écran, section
+  par son nom (ajout de `page.sectionNames` au résultat), texte actuel et texte proposé avec
+  « Copier », réordonnancement dit en clair, avertissement si les suggestions ne sont pas
+  vérifiées.
+- Test XSS : une carte dont tous les textes contiennent `<img onerror>` et `<script>` ; vérifié en
+  échec en remplaçant un nœud texte par `dangerouslySetInnerHTML`. 237 tests.
+

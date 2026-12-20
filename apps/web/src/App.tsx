@@ -1,6 +1,7 @@
-import type { AnalysisProgress, AnalysisResult, SuggestionDraft } from "@webyn-cro/shared";
+import type { AnalysisProgress, AnalysisResult } from "@webyn-cro/shared";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ERROR_COPY, requestAnalysis, type AnalyzeOutcome } from "./api";
+import { Results } from "./Suggestions";
 
 /**
  * UI: URL field, live progress of the analysis (server-sent events), suggestion list.
@@ -13,12 +14,6 @@ type State =
   | { status: "loading"; startedAt: number; progress: AnalysisProgress[] }
   | { status: "done"; result: AnalysisResult }
   | { status: "error"; outcome: Extract<AnalyzeOutcome, { ok: false }> };
-
-const IMPACT_LABEL: Record<SuggestionDraft["impact"], string> = {
-  high: "Impact fort",
-  medium: "Impact moyen",
-  low: "Impact faible",
-};
 
 export function App() {
   const [url, setUrl] = useState("");
@@ -118,60 +113,5 @@ function Waiting({ startedAt, progress }: { startedAt: number; progress: Analysi
         ))}
       </ol>
     </section>
-  );
-}
-
-function Results({ result }: { result: AnalysisResult }) {
-  const { page, suggestions, meta } = result;
-  return (
-    <section>
-      <p>
-        <strong>{page.title}</strong> — {page.blockCount} blocs de texte lus
-        {page.truncated ? " (page tronquée)" : ""}, analyse en {Math.round(meta.durationMs / 1000)}{" "}
-        s.
-      </p>
-      {suggestions.length === 0 ? (
-        <p>Nous n'avons rien trouvé de solide à changer sur cette page.</p>
-      ) : (
-        <ol style={{ paddingLeft: 20 }}>
-          {suggestions.map((suggestion) => (
-            <li key={suggestion.id} style={{ marginBottom: 20 }}>
-              <SuggestionCard suggestion={suggestion} />
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function SuggestionCard({ suggestion }: { suggestion: SuggestionDraft }) {
-  const { action } = suggestion;
-  return (
-    <article>
-      <h3 style={{ margin: "0 0 4px" }}>
-        {suggestion.element.label} <small>· {IMPACT_LABEL[suggestion.impact]}</small>
-      </h3>
-      <p style={{ margin: "4px 0" }}>
-        <strong>Problème :</strong> {suggestion.problem}
-      </p>
-      {action.type === "reorder_sections" ? (
-        <p style={{ margin: "4px 0" }}>
-          <strong>Modification :</strong> déplacer la section {action.move} après la section{" "}
-          {action.placeAfter}.
-        </p>
-      ) : (
-        <p style={{ margin: "4px 0" }}>
-          <strong>Avant :</strong> « {action.before} »<br />
-          <strong>Après :</strong> « {action.after} »
-        </p>
-      )}
-      <p style={{ margin: "4px 0" }}>
-        <strong>Pourquoi :</strong> {suggestion.rationale}
-      </p>
-      <p style={{ margin: "4px 0" }}>
-        <strong>Comment mesurer :</strong> {suggestion.howToMeasure}
-      </p>
-    </article>
   );
 }

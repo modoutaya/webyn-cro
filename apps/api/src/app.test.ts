@@ -12,6 +12,7 @@ const result: AnalysisResult = {
     title: "Bag",
     blockCount: 12,
     truncated: false,
+    sectionNames: { s1: "Bag" },
   },
   suggestions: [],
   rejected: [],
