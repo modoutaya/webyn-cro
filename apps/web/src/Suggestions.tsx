@@ -29,7 +29,7 @@ const SCREEN: Record<AnalyzedSuggestion["viewport"], string> = {
 };
 
 /** Suggestions shown first, as "start here". */
-export const FIRST = 3;
+const FIRST = 3;
 
 /** Longest reorder excerpt shown in full; longer ones keep both ends. */
 const MAX_EXCERPT = 5;

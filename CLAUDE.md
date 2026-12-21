@@ -8,7 +8,7 @@ Case study Webyn : un produit qui reçoit l'URL d'une page produit e-commerce et
 quoi changer, dans quel ordre et pourquoi. Le marchand ne peut modifier que les textes, les boutons
 et l'ordre des sections.
 
-- Architecture : `docs/architecture.md` (à lire avant toute modification structurante).
+- Fonctionnement et choix : `README.md` (à lire avant toute modification structurante).
 - Pages cibles : `docs/target-pages.md`.
 - Proxy de sortie (SSRF) : `docs/egress-proxy.md`.
 - De la page web au PageModel : `docs/page-model.md`.

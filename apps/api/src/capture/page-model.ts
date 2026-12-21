@@ -58,9 +58,9 @@ export type PageModel = {
 };
 
 export const MAX_BLOCKS = 400;
-export const MAX_BLOCK_TEXT = 300;
+const MAX_BLOCK_TEXT = 300;
 export const MAX_TITLE = 200;
-export const MAX_SECTION_NAME = 80;
+const MAX_SECTION_NAME = 80;
 
 type Limits = { maxBlocks: number; maxText: number; maxTitle: number; maxName: number };
 type RawBlock = { section: number; role: ElementRole; text: string; box: Box };
@@ -322,7 +322,7 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
  */
 export const defineNameHelper = (page: Page) => page.evaluate("globalThis.__name ??= (fn) => fn");
 
-export const SCROLL_MAX_STEPS = 40;
+const SCROLL_MAX_STEPS = 40;
 
 /**
  * Scrolls down half a screen at a time, then back to the top. Many themes fade content in when it

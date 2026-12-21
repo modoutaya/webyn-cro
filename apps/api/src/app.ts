@@ -8,7 +8,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { AnalysisError, type AnalyzeUrl } from "./analysis/analyze";
 import type { Config } from "./config";
 
-export type AppDeps = {
+type AppDeps = {
   analyze: AnalyzeUrl;
 };
 
@@ -19,7 +19,7 @@ type ErrorCode = ApiError["error"]["code"];
  * messages can contain secrets (part of an API key) or internal details (which internal hosts
  * answer). The full error is logged server-side.
  */
-export const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
+const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
   INVALID_URL: "Body must be { url } with an http(s) URL without credentials",
   CAPTURE_FAILED: "The page could not be loaded",
   BLOCKED_URL: "This address is not allowed",

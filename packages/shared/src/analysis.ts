@@ -57,7 +57,7 @@ export const AnalysisResult = z.object({
 export type AnalysisResult = z.infer<typeof AnalysisResult>;
 
 /**
- * Progress of an analysis, streamed to the browser (server-sent events, phase 6):
+ * Progress of an analysis, streamed to the browser (server-sent events):
  * capture → analysis → reading (one per tool the agent calls) → verification.
  * `detail` names what the agent reads (a section name or a search): page text, untrusted.
  */

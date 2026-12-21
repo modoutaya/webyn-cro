@@ -1,19 +1,16 @@
 import { z } from "zod";
 
 /**
- * Configuration read from environment variables, validated at startup.
- * The LLM API key is optional in phase 0: it becomes required once the pipeline uses it.
+ * Configuration read from environment variables, validated at startup. The API key and the
+ * models are optional here so that the checks run without them; analyses fail clearly without.
  */
 const Env = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
-  LLM_PROVIDER: z.enum(["openai"]).default("openai"),
-  /** One model per role: judgment quality matters for the analyst and the verifier, not for classification. */
+  /** One model per role, so that each can be tuned separately. */
   LLM_MODEL_ANALYST: z.string().optional(),
   LLM_MODEL_VERIFIER: z.string().optional(),
-  LLM_MODEL_FAST: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   /** Upper bound on generated tokens per LLM call (caps cost and latency). */
   LLM_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(16_000),
@@ -34,17 +31,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 }
 
 /**
- * Roles of LLM calls (see docs/architecture.md):
- * - analyst: analyst agent, diagnoses the page and drafts suggestions;
- * - verifier: verifier agent, checks each suggestion with a fresh context;
- * - fast: simple classification tasks (e.g. ambiguous product page).
+ * Roles of LLM calls:
+ * - analyst: the agent that reads the page and drafts suggestions;
+ * - verifier: reviews each suggestion with a fresh context.
  */
-export type LlmRole = "analyst" | "verifier" | "fast";
+type LlmRole = "analyst" | "verifier";
 
-const MODEL_ENV: Record<LlmRole, "LLM_MODEL_ANALYST" | "LLM_MODEL_VERIFIER" | "LLM_MODEL_FAST"> = {
+const MODEL_ENV: Record<LlmRole, "LLM_MODEL_ANALYST" | "LLM_MODEL_VERIFIER"> = {
   analyst: "LLM_MODEL_ANALYST",
   verifier: "LLM_MODEL_VERIFIER",
-  fast: "LLM_MODEL_FAST",
 };
 
 /** Model to use for a role. Fails with a clear message if the variable is not set. */

@@ -107,6 +107,6 @@ The brief is sized for about four hours, so I kept what it asks for and left the
 | `apps/api`        | API (Fastify), page capture (Playwright), analysis  |
 | `apps/web`        | Web app (React + Vite)                              |
 
-More detail, in French: [first design](docs/architecture.md) (written before the build), [target pages](docs/target-pages.md), [network filter](docs/egress-proxy.md), [how the page is read](docs/page-model.md), [measured facts](docs/facts.md).
+More detail, in French: [target pages](docs/target-pages.md), [network filter](docs/egress-proxy.md), [how the page is read](docs/page-model.md), [measured facts](docs/facts.md).
 
 To work without Docker (optional): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.

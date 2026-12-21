@@ -15,7 +15,7 @@ const LlmAction = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reorder_sections"), move: SectionId, placeAfter: SectionId }),
 ]);
 
-export const LlmSuggestion = z.object({
+const LlmSuggestion = z.object({
   id: text,
   element: z.object({ id: ElementId, sectionId: SectionId, label: text }),
   category: Category,

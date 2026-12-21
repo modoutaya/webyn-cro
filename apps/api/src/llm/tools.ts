@@ -5,16 +5,16 @@ import type { PageSnapshot } from "../capture/capture";
 import { DATA_CLOSE, DATA_OPEN, neutralize, renderPageContent } from "./prompt";
 
 /**
- * Read-only tools the analyst calls to read the page (phase 4). They only read the snapshot:
+ * Read-only tools the analyst calls to read the page. They only read the snapshot:
  * nothing reaches the network, and their output is page text, returned as untrusted data.
  */
 
-export const ReadSectionArgs = z.object({ sectionId: SectionId });
-export const SearchTextArgs = z.object({ query: z.string().min(1) });
+const ReadSectionArgs = z.object({ sectionId: SectionId });
+const SearchTextArgs = z.object({ query: z.string().min(1) });
 
 /** Search results kept per call, and longest query used (longer ones are cut). */
 export const MAX_SEARCH_RESULTS = 20;
-export const MAX_QUERY = 100;
+const MAX_QUERY = 100;
 
 export const TOOLS = [
   zodResponsesFunction({
@@ -37,7 +37,7 @@ export const TOOLS = [
 const asData = (content: string) => [DATA_OPEN, content, DATA_CLOSE].join("\n");
 
 /** Longest progress detail sent to the browser. */
-export const MAX_DETAIL = 80;
+const MAX_DETAIL = 80;
 
 /** What a tool call reads, for the progress shown to the merchant: a section name or a search. */
 export function describeToolCall(snapshot: PageSnapshot, name: string, rawArguments: string) {

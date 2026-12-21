@@ -3,7 +3,6 @@ import { z } from "zod";
 /**
  * Contract of a CRO suggestion, shared by the LLM (structured output),
  * the API (validation gate) and the front end (display).
- * See docs/architecture.md, section "Schéma d'une suggestion".
  */
 
 /**

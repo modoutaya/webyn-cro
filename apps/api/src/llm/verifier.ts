@@ -7,7 +7,7 @@ import type { ParsedResponse, RejectedSuggestion, Usage } from "./openai";
 import { DATA_CLOSE, DATA_OPEN, neutralize } from "./prompt";
 
 /**
- * Verifier (phase 5): a second model call, with a fresh context and no tools, that reviews each
+ * Verifier: a second model call, with a fresh context and no tools, that reviews each
  * suggestion kept by the gate against the texts it cites. It catches what code cannot: a claim
  * the page does not support, a value the merchant cannot edit, a link that would lose its role.
  */
