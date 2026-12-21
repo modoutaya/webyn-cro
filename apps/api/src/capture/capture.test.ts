@@ -104,6 +104,15 @@ describe.skipIf(!browser)("capturePage", () => {
     expect(snapshot.screen).toEqual({ width: 390, height: 664 });
   }, 20_000);
 
+  it("reports the duration of each step, in order", async () => {
+    const steps: [string, number][] = [];
+    await capture("/page", { onStep: (step, durationMs) => steps.push([step, durationMs]) });
+    expect(steps.map(([step]) => step)).toEqual(["launch", "load", "settle", "scroll", "extract"]);
+    expect(steps.every(([, durationMs]) => Number.isInteger(durationMs) && durationMs >= 0)).toBe(
+      true,
+    );
+  }, 20_000);
+
   it("refuses a requested address outside the policy with BLOCKED_URL", async () => {
     internalHits = 0;
     await expect(

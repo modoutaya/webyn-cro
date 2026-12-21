@@ -14,6 +14,9 @@ export type PageSnapshot = PageModel & {
   status: number | null;
 };
 
+/** Steps of a capture, in order. */
+export type CaptureStep = "launch" | "load" | "settle" | "scroll" | "extract";
+
 type CaptureErrorCode =
   "TIMEOUT" | "CAPTURE_FAILED" | "BLOCKED_URL" | "UNREACHABLE" | "BOT_PROTECTED";
 
@@ -40,6 +43,8 @@ type CaptureOptions = {
   settleTimeoutMs?: number;
   /** Test-only override of the Chromium binary. */
   executablePath?: string | undefined;
+  /** Called after each step with its duration: lets `capture:check` show where the time goes. */
+  onStep?: (step: CaptureStep, durationMs: number) => void;
   /** DNS and policy of the address check. Tests inject a policy for local servers. */
   destination?: {
     resolve?: (host: string) => Promise<string[]>;
@@ -108,18 +113,25 @@ export async function capturePage(
     deadlineReached = true;
     void browser?.close();
   }, totalTimeoutMs);
+  const timed = async <T>(step: CaptureStep, run: () => Promise<T>): Promise<T> => {
+    const started = performance.now();
+    const result = await run();
+    options.onStep?.(step, Math.round(performance.now() - started));
+    return result;
+  };
   try {
     await checkRequestedUrl(url, options.destination);
-    browser = await chromium.launch(executablePath ? { executablePath } : {});
+    browser = await timed("launch", () =>
+      chromium.launch(executablePath ? { executablePath } : {}),
+    );
     if (deadlineReached) {
       throw new CaptureError("TIMEOUT", "Capture exceeded its total time budget");
     }
     const context = await browser.newContext({ ...DEVICE, locale: "fr-FR" });
     const page = await context.newPage();
-    const response = await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: navigationTimeoutMs,
-    });
+    const response = await timed("load", () =>
+      page.goto(url, { waitUntil: "domcontentloaded", timeout: navigationTimeoutMs }),
+    );
     const status = response?.status() ?? null;
     const title = await page.title().catch(() => "");
     const head = await page
@@ -133,8 +145,10 @@ export async function capturePage(
       throw new CaptureError("CAPTURE_FAILED", `Page answered with HTTP ${status}`);
     }
 
-    await page.waitForLoadState("networkidle", { timeout: settleTimeoutMs }).catch(() => undefined);
-    await scrollThroughPage(page);
+    await timed("settle", () =>
+      page.waitForLoadState("networkidle", { timeout: settleTimeoutMs }).catch(() => undefined),
+    );
+    await timed("scroll", () => scrollThroughPage(page));
     // A failed navigation, even a late one (JavaScript redirect), leaves Chromium's own error
     // page: never analyse it.
     if (page.url().startsWith("chrome-error://")) {
@@ -144,7 +158,7 @@ export async function capturePage(
       requestedUrl: url,
       finalUrl: page.url(),
       status,
-      ...buildPageModel(await extractPage(page)),
+      ...buildPageModel(await timed("extract", () => extractPage(page))),
     };
   } catch (error) {
     if (error instanceof CaptureError) throw error;
