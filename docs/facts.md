@@ -1,9 +1,8 @@
 # Faits mesurés
 
 Les faits sont ce que le code établit exactement sur la page rendue, pour que le modèle les
-interprète au lieu de les deviner. Ils sont mesurés à chaque
-taille d'écran, la page remise tout en haut, par `apps/api/src/capture/facts.ts`, puis donnés au
-modèle dans une section « Measured facts », avant le contenu de la page, avec la consigne de ne
+interprète au lieu de les deviner. Ils sont mesurés sur l'écran de téléphone, la page remise
+tout en haut, par `apps/api/src/capture/facts.ts`, puis donnés au modèle dans une section « Measured facts », avant le contenu de la page, avec la consigne de ne
 jamais les contredire.
 
 ## Les faits
@@ -18,24 +17,21 @@ jamais les contredire.
 Exemple de ce que reçoit le modèle :
 
 ```text
-## Mobile (screen 390x664 px)
+- Screen: 390x664 px (phone).
 - Price: 90 EUR, shown on the page, fully visible without scrolling.
 - Buy button "AJOUTER — 90€": NOT fully visible without scrolling.
 ```
 
 ## Les règles, et pourquoi
 
-Vérifiées le 20/12/2026 sur les 3 pages cibles, dans un navigateur réel, sur mobile (375×812) et
-ordinateur (1280×720) :
+Vérifiées le 20/12/2026 sur les 3 pages cibles, dans un navigateur réel, sur un écran de
+téléphone (375×812) :
 
-| Page | Écran | Prix (haut, en px) | Bouton d'achat | Bouton visible sans défiler |
-| --- | --- | --- | --- | --- |
-| Allbirds | mobile | 256 | « SELECT A SIZE », désactivé, haut à 1350 | non |
-| Allbirds | ordinateur | 246 | même bouton, bas à 874 | non |
-| Le Slip Français | mobile | 545 | barre fixe en bas d'écran, bas à 795 | oui |
-| Le Slip Français | ordinateur | 352 | barre fixe, bas à 683 | oui |
-| Cabaïa | mobile | 555 | « AJOUTER — 90€ », haut à 923 | non |
-| Cabaïa | ordinateur | 222 | même bouton, bas à 668 | oui |
+| Page | Prix (haut, en px) | Bouton d'achat | Bouton visible sans défiler |
+| --- | --- | --- | --- |
+| Allbirds | 256 | « SELECT A SIZE », désactivé, haut à 1350 | non |
+| Le Slip Français | 545 | barre fixe en bas d'écran, bas à 795 | oui |
+| Cabaïa | 555 | « AJOUTER — 90€ », haut à 923 | non |
 
 - **Prix.** Les montants viennent du JSON-LD `Product` (les données produit que la page fournit
   aux moteurs de recherche ; pour un `ProductGroup`, sur ses variantes). On les garde **tous** :
@@ -69,7 +65,7 @@ ordinateur (1280×720) :
 - **Libellés d'achat** : une liste de mots en anglais et en français. Un bouton « Ajouter à ma
   liste d'envies » placé au-dessus du bouton d'achat serait pris à sa place.
 - **Visibilité** : même règle que le PageModel (`docs/page-model.md`), y compris les parents qui
-  découpent. Sur Cabaïa mobile, un bouton d'ajout rapide de la fenêtre de recherche fermée passait
+  découpent. Sur Cabaïa, un bouton d'ajout rapide de la fenêtre de recherche fermée passait
   pour le bouton d'achat avant cette règle.
 - **Prix converti** : le secours prend le texte « prix seul » le plus haut. Un total de panier
   affiché plus haut que le prix (« 12,00 € » dans l'en-tête) serait pris à sa place, mais
@@ -83,5 +79,5 @@ ordinateur (1280×720) :
 docker compose run --rm --build api pnpm capture:check <url> [<url> ...]
 ```
 
-Le script fait la même capture qu'une analyse (proxy de sortie, deux tailles d'écran), sans appel
+Le script fait la même capture qu'une analyse (proxy de sortie, écran de téléphone), sans appel
 au modèle, et affiche les faits de chaque page.

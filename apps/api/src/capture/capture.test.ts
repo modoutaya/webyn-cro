@@ -139,16 +139,9 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
   it("captures the public page while blocking every internal subresource", async () => {
     internalHits = 0;
     const snapshot = await capture("/page");
-    // Once per screen size.
-    expect(snapshot.blocks.map((block) => [block.viewport, block.text])).toEqual([
-      ["mobile", "Produit public"],
-      ["desktop", "Produit public"],
-    ]);
-    // Facts measured on each screen of the production profiles (iPhone 13, Desktop Chrome).
-    expect(snapshot.facts.map(({ viewport, screen }) => [viewport, screen])).toEqual([
-      ["mobile", { width: 390, height: 664 }],
-      ["desktop", { width: 1280, height: 720 }],
-    ]);
+    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit public"]);
+    // Facts measured on the screen of the production profile (iPhone 13).
+    expect(snapshot.facts.screen).toEqual({ width: 390, height: 664 });
     expect(internalHits).toBe(0);
   }, 20_000);
 
@@ -215,7 +208,7 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
     // The server cuts the connection of /app.js: the proxy records a failure on the page's own
     // host and port, but the page itself loaded fine.
     const snapshot = await capture("/with-script");
-    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit", "Produit"]);
+    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit"]);
   }, 20_000);
 
   it("sends no WebRTC UDP packet outside the proxy", async () => {
@@ -231,11 +224,6 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
 
   it("scrolls the page so that content faded in on scroll is captured", async () => {
     const snapshot = await capture("/fade-in");
-    expect(snapshot.blocks.map((block) => block.text)).toEqual([
-      "Produit",
-      "Avis clients",
-      "Produit",
-      "Avis clients",
-    ]);
+    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit", "Avis clients"]);
   }, 20_000);
 });

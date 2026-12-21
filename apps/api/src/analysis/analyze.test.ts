@@ -10,11 +10,10 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Bag",
   truncated: false,
-  facts: [],
+  facts: { screen: { width: 390, height: 664 }, price: null, buyButton: null },
   sections: [
     {
       sectionId: "s1",
-      viewport: "mobile",
       name: "Bag",
       box: { x: 0, y: 0, width: 390, height: 600 },
     },
@@ -23,7 +22,6 @@ const snapshot: PageSnapshot = {
     {
       elementId: "e1",
       sectionId: "s1",
-      viewport: "mobile",
       role: "heading",
       text: "Bag",
       box: { x: 16, y: 20, width: 300, height: 40 },
@@ -31,7 +29,6 @@ const snapshot: PageSnapshot = {
     {
       elementId: "e2",
       sectionId: "s2",
-      viewport: "desktop",
       role: "text",
       text: "4.4 / 5",
       box: { x: 16, y: 900, width: 300, height: 40 },
@@ -39,7 +36,6 @@ const snapshot: PageSnapshot = {
     {
       elementId: "e3",
       sectionId: "s1",
-      viewport: "mobile",
       role: "text",
       text: "Free shipping",
       box: { x: 16, y: 300, width: 300, height: 40 },
@@ -75,7 +71,7 @@ const suggestionOn = (id: string, elementId: string, sectionId = "s1", text = "B
 });
 
 describe("createAnalyzer", () => {
-  it("gives each suggestion the screen size of its element and rejects unknown elements", async () => {
+  it("keeps the suggestions that pass the gate and rejects unknown elements", async () => {
     const analyze = createAnalyzer({
       verify: keepAll,
       capture: vi.fn().mockResolvedValue(snapshot),
@@ -93,10 +89,7 @@ describe("createAnalyzer", () => {
       now: fakeClock(),
     });
     const result = await analyze("https://shop.example/p");
-    expect(result.suggestions.map((s) => [s.id, s.viewport])).toEqual([
-      ["sug-1", "mobile"],
-      ["sug-2", "desktop"],
-    ]);
+    expect(result.suggestions.map((s) => s.id)).toEqual(["sug-1", "sug-2"]);
     expect(result.rejected).toEqual([{ id: "sug-3", reason: "element e99 is not in the page" }]);
   });
 
@@ -174,7 +167,7 @@ describe("createAnalyzer", () => {
         title: "Bag",
         blockCount: 3,
         truncated: false,
-        sections: [{ id: "s1", name: "Bag", viewport: "mobile" }],
+        sections: [{ id: "s1", name: "Bag" }],
       },
       suggestions: [],
       rejected: [{ id: "sug-9", reason: "howToMeasure: too long" }],

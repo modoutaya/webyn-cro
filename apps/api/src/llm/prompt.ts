@@ -1,6 +1,5 @@
 import type { PageSnapshot } from "../capture/capture";
-import { VIEWPORTS, type Viewport } from "@webyn-cro/shared";
-import type { ViewportFacts } from "../capture/facts";
+import type { PageFacts } from "../capture/facts";
 import type { PageBlock } from "../capture/page-model";
 
 /**
@@ -17,7 +16,7 @@ The merchant can ONLY do three things:
 Never suggest anything else: no new widgets, no new sections, no design, code, image or speed changes.
 
 How to work:
-- You get the page outline (its sections per screen size) and measured facts, not the content. Read the content with the tools before answering: read_section for a section, search_text to find a text anywhere. Start with the sections at the top of the mobile page (product, price, buy area), then read the others you need. Read in parallel when you can.
+- The page was rendered on a phone screen. You get its outline (its sections, in page order) and measured facts, not the content. Read the content with the tools before answering: read_section for a section, search_text to find a text anywhere. Start with the sections at the top of the page (product, price, buy area), then read the others you need. Read in parallel when you can.
 - Base every suggestion on text you read through the tools: never guess the content of a section you did not read.
 
 Rules for every suggestion:
@@ -29,7 +28,6 @@ Rules for every suggestion:
 - Write "element.label", "problem", "rationale" and "howToMeasure" in French, for a merchant with no CRO expertise. Be specific to this page: no generic advice.
 - In those merchant-facing texts, refer to a section by its name (e.g. la section « Avis clients »), never by its ID.
 - The measured facts are exact, computed by code on the rendered page: rely on them and never contradict them (e.g. never claim the price is hidden when a fact says it is visible).
-- The page is given at two screen sizes, mobile then desktop; each ID belongs to one of them. Reference the mobile element, unless the problem exists on desktop only. Never make the same suggestion twice, once per screen size.
 - Keep texts short and complete: "element.label" under 80 characters, "problem" and "rationale" in one or two sentences (under 300 characters each), "howToMeasure" in one sentence (under 200 characters).
 - "impact" is your estimate (low, medium, high) of the effect on conversion.
 - "id" is a short unique identifier such as "sug-1".
@@ -52,29 +50,15 @@ const sameRow = (previous: PageBlock, block: PageBlock) =>
   block.box.y < previous.box.y + previous.box.height - 2 &&
   block.box.x >= previous.box.x + previous.box.width - 2;
 
-const VIEWPORT_TITLES: Record<Viewport, string> = {
-  mobile: "# Mobile (phone screen)",
-  desktop: "# Desktop (computer screen)",
-};
-
 /**
- * The page per screen size, section by section. One line per visual row: blocks laid out side by
- * side (the options of a selector, a price and its old price) share a line, separated by " | ".
- *   # Mobile (phone screen)
+ * The page, section by section. One line per visual row: blocks laid out side by side (the
+ * options of a selector, a price and its old price) share a line, separated by " | ".
  *   ## s4 "Lot de 3 boxers en coton"
  *   [e15 text] 46,80 € | [e16 text] 55,80 €
  */
 export function renderPageContent(snapshot: Pick<PageSnapshot, "sections" | "blocks">): string {
   const lines: string[] = [];
-  const sections = VIEWPORTS.flatMap((viewport) =>
-    snapshot.sections.filter((section) => section.viewport === viewport),
-  );
-  let viewport: Viewport | undefined;
-  for (const section of sections) {
-    if (section.viewport !== viewport) {
-      viewport = section.viewport;
-      lines.push(VIEWPORT_TITLES[viewport]);
-    }
+  for (const section of snapshot.sections) {
     lines.push(`## ${section.sectionId} "${neutralize(section.name)}"`);
     let row: string[] = [];
     let previous: PageBlock | undefined;
@@ -94,45 +78,36 @@ export function renderPageContent(snapshot: Pick<PageSnapshot, "sections" | "blo
   return lines.join("\n");
 }
 
-const FACT_TITLES: Record<Viewport, string> = { mobile: "## Mobile", desktop: "## Desktop" };
-
 const visibility = (aboveFold: boolean) =>
   aboveFold ? "fully visible without scrolling" : "NOT fully visible without scrolling";
 
 /**
- * The measured facts per screen size, one line per fact:
- *   ## Mobile (screen 390x664 px)
+ * The measured facts, one line per fact:
+ *   - Screen: 390x664 px (phone).
  *   - Price: 90 EUR, shown on the page, fully visible without scrolling.
  *   - Buy button "AJOUTER — 90€": NOT fully visible without scrolling.
  */
-export function renderFacts(facts: readonly ViewportFacts[]): string {
-  return facts
-    .flatMap(({ viewport, screen, price, buyButton }) => {
-      const priceLine = !price
-        ? "- Price: not given in the page's product data (JSON-LD), not measured."
-        : `- Price: ${price.amount}${price.currency ? ` ${price.currency}` : ""}, ` +
-          (price.shown
-            ? `shown on the page, ${visibility(price.aboveFold)}.`
-            : "in the page's product data, but no visible text shows it.");
-      let buttonLine = "- Buy button: no visible button with a purchase label.";
-      if (buyButton) {
-        // The label is page text: JSON quoting keeps it on one line, inside its quotes.
-        buttonLine =
-          `- Buy button ${JSON.stringify(neutralize(buyButton.label))}` +
-          `${buyButton.disabled ? " (disabled)" : ""}: ${visibility(buyButton.aboveFold)}.`;
-      }
-      return [
-        `${FACT_TITLES[viewport]} (screen ${screen.width}x${screen.height} px)`,
-        priceLine,
-        buttonLine,
-      ];
-    })
-    .join("\n");
+export function renderFacts({ screen, price, buyButton }: PageFacts): string {
+  const priceLine = !price
+    ? "- Price: not given in the page's product data (JSON-LD), not measured."
+    : `- Price: ${price.amount}${price.currency ? ` ${price.currency}` : ""}, ` +
+      (price.shown
+        ? `shown on the page, ${visibility(price.aboveFold)}.`
+        : "in the page's product data, but no visible text shows it.");
+  let buttonLine = "- Buy button: no visible button with a purchase label.";
+  if (buyButton) {
+    // The label is page text: JSON quoting keeps it on one line, inside its quotes.
+    buttonLine =
+      `- Buy button ${JSON.stringify(neutralize(buyButton.label))}` +
+      `${buyButton.disabled ? " (disabled)" : ""}: ${visibility(buyButton.aboveFold)}.`;
+  }
+  return [`- Screen: ${screen.width}x${screen.height} px (phone).`, priceLine, buttonLine].join(
+    "\n",
+  );
 }
 
 /**
- * The sections per screen size, without their content:
- *   # Mobile (phone screen)
+ * The sections, without their content:
  *   - s4 "Lot de 3 boxers en coton" (12 blocks)
  */
 export function renderOutline(snapshot: Pick<PageSnapshot, "sections" | "blocks">): string {
@@ -140,16 +115,12 @@ export function renderOutline(snapshot: Pick<PageSnapshot, "sections" | "blocks"
   for (const block of snapshot.blocks) {
     counts.set(block.sectionId, (counts.get(block.sectionId) ?? 0) + 1);
   }
-  const lines: string[] = [];
-  for (const viewport of VIEWPORTS) {
-    const sections = snapshot.sections.filter((section) => section.viewport === viewport);
-    if (sections.length === 0) continue;
-    lines.push(VIEWPORT_TITLES[viewport]);
-    for (const { sectionId, name } of sections) {
-      lines.push(`- ${sectionId} "${neutralize(name)}" (${counts.get(sectionId) ?? 0} blocks)`);
-    }
-  }
-  return lines.join("\n");
+  return snapshot.sections
+    .map(
+      ({ sectionId, name }) =>
+        `- ${sectionId} "${neutralize(name)}" (${counts.get(sectionId) ?? 0} blocks)`,
+    )
+    .join("\n");
 }
 
 export function renderUserPrompt(snapshot: PageSnapshot): string {
@@ -165,7 +136,7 @@ export function renderUserPrompt(snapshot: PageSnapshot): string {
     renderFacts(snapshot.facts),
     "",
     "# Page outline",
-    "The page's sections at two screen sizes (`# Mobile`, then `# Desktop`), in page order.",
+    "The page's sections, in page order.",
     "Section names come from the page. Tool results show a section's text as visual rows:",
     '`[eN role] text`, blocks side by side on the same row separated by " | ".',
     "Roles: heading, button, link, option (a choice in a selector), text.",

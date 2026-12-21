@@ -87,7 +87,7 @@ export function App() {
 }
 
 const STEP_LABEL: Record<AnalysisProgress["step"], string> = {
-  capture: "Ouverture de la page, sur mobile et sur ordinateur",
+  capture: "Ouverture de la page, comme sur un téléphone",
   analysis: "Analyse de la page par l'agent",
   reading: "Lecture",
   verification: "Vérification des suggestions",

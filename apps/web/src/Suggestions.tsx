@@ -23,11 +23,6 @@ const IMPACT: Record<Impact, { label: string; count: string; color: string; back
     low: { label: "Impact faible", count: "à impact faible", color: "#555", background: "#eee" },
   };
 
-const SCREEN: Record<AnalyzedSuggestion["viewport"], string> = {
-  mobile: "Mobile",
-  desktop: "Ordinateur",
-};
-
 /** Suggestions shown first, as "start here". */
 const FIRST = 3;
 
@@ -161,7 +156,7 @@ export function SuggestionCard({
   rank: number;
   sections: readonly Section[];
 }) {
-  const { action, impact, viewport } = suggestion;
+  const { action, impact } = suggestion;
   const nameOf = (id: string) => sections.find((section) => section.id === id)?.name ?? id;
   const isReorder = action.type === "reorder_sections";
 
@@ -181,7 +176,6 @@ export function SuggestionCard({
           >
             {IMPACT[impact].label}
           </span>
-          <span style={style.chip}>{SCREEN[viewport]}</span>
           <span style={style.chip}>
             {isReorder ? "Ordre des sections" : nameOf(suggestion.element.sectionId)}
           </span>
@@ -226,8 +220,7 @@ export function SuggestionCard({
 }
 
 /**
- * The sections between the moved one and the one it goes after, before and after the move,
- * on the suggestion's screen size only (section IDs are numbered across screen sizes).
+ * The sections between the moved one and the one it goes after, before and after the move.
  * Returns null when a section is unknown: the card then shows the sentence alone.
  */
 export function reorderExcerpt(
@@ -235,14 +228,10 @@ export function reorderExcerpt(
   move: string,
   placeAfter: string,
 ): { before: string[]; after: string[] } | null {
-  const moved = sections.find((section) => section.id === move);
-  if (!moved) return null;
-  const order = sections
-    .filter((section) => section.viewport === moved.viewport)
-    .map((section) => section.id);
+  const order = sections.map((section) => section.id);
   const from = order.indexOf(move);
   const anchor = order.indexOf(placeAfter);
-  if (anchor === -1 || from === anchor) return null;
+  if (from === -1 || anchor === -1 || from === anchor) return null;
 
   const before = order.slice(Math.min(from, anchor), Math.max(from, anchor) + 1);
   const after = before.filter((id) => id !== move);

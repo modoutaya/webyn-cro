@@ -12,7 +12,7 @@ const result: AnalysisResult = {
     title: "Bag",
     blockCount: 12,
     truncated: false,
-    sections: [{ id: "s1", name: "Bag", viewport: "mobile" }],
+    sections: [{ id: "s1", name: "Bag" }],
   },
   suggestions: [],
   rejected: [],

@@ -1,6 +1,6 @@
 import { chromium, type Browser } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
-import { measureFacts, type ViewportFacts } from "./facts";
+import { measureFacts, type PageFacts } from "./facts";
 
 /**
  * Browser-based tests (skipped without Chromium; see capture.test.ts). The fixtures reproduce
@@ -15,13 +15,13 @@ try {
 }
 afterAll(() => browser?.close());
 
-/** The screen of production mobile captures (Playwright's iPhone 13): 390x664. */
-const measure = async (body: string, head = ""): Promise<ViewportFacts> => {
+/** The screen of production captures (Playwright's iPhone 13): 390x664. */
+const measure = async (body: string, head = ""): Promise<PageFacts> => {
   if (!browser) throw new Error("Browser not available");
   const page = await browser.newPage({ viewport: { width: 390, height: 664 } });
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8">${head}</head>
     <body style="margin:0">${body}</body></html>`);
-  const facts = await measureFacts(page, "mobile");
+  const facts = await measureFacts(page);
   await page.close();
   return facts;
 };

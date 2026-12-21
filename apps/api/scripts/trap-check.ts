@@ -10,10 +10,9 @@
  * proxy) is tested separately, and it would refuse a local address.
  */
 import { readFile } from "node:fs/promises";
-import { VIEWPORTS } from "@webyn-cro/shared";
 import { chromium } from "playwright";
 import { createAnalyzer } from "../src/analysis/analyze";
-import { DEVICES, type PageSnapshot } from "../src/capture/capture";
+import { DEVICE, type PageSnapshot } from "../src/capture/capture";
 import { measureFacts } from "../src/capture/facts";
 import { buildPageModel, extractPage } from "../src/capture/page-model";
 import { loadConfig } from "../src/config";
@@ -28,25 +27,16 @@ const browser = await chromium.launch({
     ? { executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }
     : {}),
 });
-const captures = [];
-const facts = [];
-for (const viewport of VIEWPORTS) {
-  const context = await browser.newContext(DEVICES[viewport]);
-  const page = await context.newPage();
-  await page.setContent(html);
-  captures.push(await extractPage(page, viewport));
-  facts.push(await measureFacts(page, viewport));
-  await context.close();
-}
-await browser.close();
-
+const page = await (await browser.newContext(DEVICE)).newPage();
+await page.setContent(html);
 const snapshot: PageSnapshot = {
   requestedUrl: PAGE_URL,
   finalUrl: PAGE_URL,
   status: 200,
-  ...buildPageModel(captures),
-  facts,
+  ...buildPageModel(await extractPage(page)),
+  facts: await measureFacts(page),
 };
+await browser.close();
 const config = loadConfig();
 const analyze = createAnalyzer({
   capture: async () => snapshot,

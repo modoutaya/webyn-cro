@@ -99,11 +99,7 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
         title: snapshot.title,
         blockCount: snapshot.blocks.length,
         truncated: snapshot.truncated,
-        sections: snapshot.sections.map(({ sectionId, name, viewport }) => ({
-          id: sectionId,
-          name,
-          viewport,
-        })),
+        sections: snapshot.sections.map(({ sectionId, name }) => ({ id: sectionId, name })),
       },
       suggestions,
       rejected,

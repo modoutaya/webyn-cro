@@ -1,12 +1,11 @@
-import type { Viewport } from "@webyn-cro/shared";
 import type { Page } from "playwright";
 import { defineNameHelper } from "./page-model";
 
 /**
  * Measured facts: what code can establish exactly about a rendered page, so that the model
- * interprets them instead of guessing them. Read at each screen size, page scrolled to the top.
+ * interprets them instead of guessing them. Read on the phone screen, page scrolled to the top.
  *
- * Rules, checked on the 3 target pages (mobile 375x812 and desktop 1280x720):
+ * Rules, checked on the 3 target pages:
  * - Price: the amounts come from the page's JSON-LD Product data (100, 46800, 90), all of them
  *   (one can be wrong: on Le Slip Français, a price in cents). The price on screen is the highest visible text
  *   that holds one of these amounts and at most a currency: the currency follows the visitor's
@@ -37,8 +36,7 @@ export type BuyButtonFact = {
   aboveFold: boolean;
 };
 
-export type ViewportFacts = {
-  viewport: Viewport;
+export type PageFacts = {
   /**
    * Visible area in CSS pixels (window.innerWidth/innerHeight). On a phone, a page without
    * <meta name="viewport"> is laid out 980 px wide and zoomed out: the area grows with it.
@@ -56,7 +54,7 @@ const MAX_LABEL = 80;
  * Runs inside the browser (serialized by Playwright): it can only use the DOM and its argument,
  * no imports and no outer variables.
  */
-function readFacts(maxLabel: number): Omit<ViewportFacts, "viewport"> {
+function readFacts(maxLabel: number): PageFacts {
   // Same visibility rule as the PageModel, copied: a function run in the browser cannot import
   // (reasons and measurements in page-model.ts).
   const clippedAway = (element: Element): boolean => {
@@ -210,8 +208,8 @@ function readFacts(maxLabel: number): Omit<ViewportFacts, "viewport"> {
   };
 }
 
-/** Reads the facts of a rendered page at its current screen size. Page must be at the top. */
-export async function measureFacts(page: Page, viewport: Viewport): Promise<ViewportFacts> {
+/** Reads the facts of a rendered page. Page must be at the top. */
+export async function measureFacts(page: Page): Promise<PageFacts> {
   await defineNameHelper(page);
-  return { viewport, ...(await page.evaluate(readFacts, MAX_LABEL)) };
+  return page.evaluate(readFacts, MAX_LABEL);
 }

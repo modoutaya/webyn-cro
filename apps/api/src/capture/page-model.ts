@@ -1,4 +1,3 @@
-import type { Viewport } from "@webyn-cro/shared";
 import type { Page } from "playwright";
 
 /**
@@ -21,17 +20,12 @@ import type { Page } from "playwright";
 
 export type ElementRole = "heading" | "button" | "link" | "option" | "text";
 
-// The page is read at two screen sizes (VIEWPORTS, shared package): texts and content can differ
-// (tested on Le Slip Français: "-5% supp. dès 2" on desktop reads "-5% dès 2" on mobile; desktop
-// adds a menu, a breadcrumb and more photos).
-
 /** Position and size on the page, in CSS pixels, from the top-left corner of the page. */
 export type Box = { x: number; y: number; width: number; height: number };
 
 export type PageBlock = {
   elementId: string;
   sectionId: string;
-  viewport: Viewport;
   role: ElementRole;
   text: string;
   box: Box;
@@ -39,21 +33,17 @@ export type PageBlock = {
 
 export type PageSection = {
   sectionId: string;
-  viewport: Viewport;
   /** Merchant-facing name, e.g. "Avis clients"; text from the page (untrusted). */
   name: string;
   box: Box;
 };
 
-/**
- * Both screen sizes in one model. IDs run on from one screen size to the next (mobile e1…e122,
- * desktop e123…): an ID names one element on one screen size.
- */
+/** The page as read on a phone: blocks e1…, in sections s1…, in page order. */
 export type PageModel = {
   title: string;
   sections: PageSection[];
   blocks: PageBlock[];
-  /** True when a screen size had more blocks than MAX_BLOCKS. */
+  /** True when the page had more blocks than MAX_BLOCKS. */
   truncated: boolean;
 };
 
@@ -64,14 +54,13 @@ const MAX_SECTION_NAME = 80;
 
 type Limits = { maxBlocks: number; maxText: number; maxTitle: number; maxName: number };
 type RawBlock = { section: number; role: ElementRole; text: string; box: Box };
-type RawPage = {
+/** The page as read in the browser, before IDs are given. */
+export type RawPage = {
   title: string;
   sections: { name: string; box: Box }[];
   blocks: RawBlock[];
   truncated: boolean;
 };
-/** One screen size as read in the browser, before IDs are given. */
-export type ViewportCapture = RawPage & { viewport: Viewport };
 
 /**
  * Runs inside the browser (serialized by Playwright): it can only use the DOM and its argument,
@@ -350,43 +339,35 @@ export async function scrollThroughPage(page: Page, pauseMs = 300): Promise<void
   );
 }
 
-/** Reads a rendered page at its current screen size. Exported for tests (page.setContent). */
-export async function extractPage(page: Page, viewport: Viewport): Promise<ViewportCapture> {
+/** Reads a rendered page. Exported for tests (page.setContent). */
+export async function extractPage(page: Page): Promise<RawPage> {
   await defineNameHelper(page);
-  const raw = await page.evaluate(readRenderedPage, {
+  return page.evaluate(readRenderedPage, {
     maxBlocks: MAX_BLOCKS,
     maxText: MAX_BLOCK_TEXT,
     maxTitle: MAX_TITLE,
     maxName: MAX_SECTION_NAME,
   });
-  return { ...raw, viewport };
 }
 
 /**
- * Gives the IDs, across screen sizes in the order given: blocks e1…, and sections s1… for the
- * sections that hold at least one block, in page order.
+ * Gives the IDs: blocks e1…, and sections s1… for the sections that hold at least one block, in
+ * page order.
  */
-export function buildPageModel(captures: readonly ViewportCapture[]): PageModel {
+export function buildPageModel(raw: RawPage): PageModel {
   const sections: PageSection[] = [];
   const blocks: PageBlock[] = [];
-  for (const { viewport, sections: rawSections, blocks: rawBlocks } of captures) {
-    const sectionIds = new Map<number, string>(); // section index → ID, for this screen size
-    for (const block of rawBlocks) {
-      let sectionId = sectionIds.get(block.section);
-      if (!sectionId) {
-        sectionId = `s${sections.length + 1}`;
-        sectionIds.set(block.section, sectionId);
-        const { name, box } = rawSections[block.section] as RawPage["sections"][number];
-        sections.push({ sectionId, viewport, name, box });
-      }
-      const { role, text, box } = block;
-      blocks.push({ elementId: `e${blocks.length + 1}`, sectionId, viewport, role, text, box });
+  const sectionIds = new Map<number, string>(); // section index → ID
+  for (const block of raw.blocks) {
+    let sectionId = sectionIds.get(block.section);
+    if (!sectionId) {
+      sectionId = `s${sections.length + 1}`;
+      sectionIds.set(block.section, sectionId);
+      const { name, box } = raw.sections[block.section] as RawPage["sections"][number];
+      sections.push({ sectionId, name, box });
     }
+    const { role, text, box } = block;
+    blocks.push({ elementId: `e${blocks.length + 1}`, sectionId, role, text, box });
   }
-  return {
-    title: captures[0]?.title ?? "",
-    sections,
-    blocks,
-    truncated: captures.some((capture) => capture.truncated),
-  };
+  return { title: raw.title, sections, blocks, truncated: raw.truncated };
 }

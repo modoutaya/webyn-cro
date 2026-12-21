@@ -27,9 +27,8 @@ export const TOOLS = [
   zodResponsesFunction({
     name: "search_text",
     description:
-      "Finds the blocks whose text contains the query (case-insensitive), on both screen " +
-      `sizes, at most ${MAX_SEARCH_RESULTS}. Each result gives its element ID, role, text, ` +
-      "section and screen size.",
+      "Finds the blocks whose text contains the query (case-insensitive), at most " +
+      `${MAX_SEARCH_RESULTS}. Each result gives its element ID, role, text and section.`,
     parameters: SearchTextArgs,
   }),
 ];
@@ -87,7 +86,7 @@ export function runTool(snapshot: PageSnapshot, name: string, rawArguments: stri
       .map(
         (block) =>
           `[${block.elementId} ${block.role}] ${neutralize(block.text)} ` +
-          `(${block.sectionId} "${neutralize(names.get(block.sectionId) ?? "")}", ${block.viewport})`,
+          `(${block.sectionId} "${neutralize(names.get(block.sectionId) ?? "")}")`,
       );
     if (hits.length > MAX_SEARCH_RESULTS) {
       lines.push(`(${hits.length - MAX_SEARCH_RESULTS} more results not shown)`);

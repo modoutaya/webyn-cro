@@ -1,11 +1,10 @@
 /**
- * Captures product pages exactly as an analysis does (egress proxy, two screen sizes) and prints
+ * Captures product pages exactly as an analysis does (egress proxy, phone screen) and prints
  * what the analysis would receive about each: block counts and measured facts. No LLM call.
  *
  * Usage (in Docker):
  *   docker compose run --rm --build api pnpm capture:check <url> [<url> ...]
  */
-import { VIEWPORTS } from "@webyn-cro/shared";
 import { CaptureError, capturePage } from "../src/capture/capture";
 
 const urls = process.argv.slice(2);
@@ -22,12 +21,7 @@ for (const url of urls) {
     const snapshot = await capturePage(url, {
       executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
     });
-    const blocks = Object.fromEntries(
-      VIEWPORTS.map((viewport) => [
-        viewport,
-        snapshot.blocks.filter((block) => block.viewport === viewport).length,
-      ]),
-    );
+    const blocks = snapshot.blocks.length;
     const { finalUrl, status, title, truncated, facts } = snapshot;
     const durationMs = Date.now() - started;
     console.log(
