@@ -94,6 +94,8 @@ This caught real mistakes along the way, for example a shoe size read as a price
 
 ## What I would do next
 
+What a production version needs (queue, workers, isolation, security checks) is in [docs/production.md](docs/production.md).
+
 The brief is sized for about four hours, so I kept what it asks for and left these out:
 
 - a test set of saved pages with planted problems, to measure quality, cost and speed;
@@ -110,6 +112,6 @@ The brief is sized for about four hours, so I kept what it asks for and left the
 | `apps/api`        | API (Fastify), page capture (Playwright), analysis  |
 | `apps/web`        | Web app (React + Vite)                              |
 
-More detail, in French: [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md).
+More detail, in French: [going to production for 1,000 merchants](docs/production.md), [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md).
 
 To work without Docker (optional): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.
