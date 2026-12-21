@@ -1,12 +1,12 @@
 /**
  * Captures product pages exactly as an analysis does (address check, phone screen) and prints
- * what the analysis would receive about each: block count and the blocks on the first screen.
- * No LLM call.
+ * what the analysis would receive about each: block count and the blocks on the first screen,
+ * with the duration of each capture step. No LLM call.
  *
  * Usage (in Docker):
  *   docker compose run --rm --build api pnpm capture:check <url> [<url> ...]
  */
-import { CaptureError, capturePage } from "../src/capture/capture";
+import { CaptureError, capturePage, type CaptureStep } from "../src/capture/capture";
 
 const urls = process.argv.slice(2);
 if (urls.length === 0) {
@@ -17,10 +17,12 @@ if (urls.length === 0) {
 let failed = 0;
 for (const url of urls) {
   const started = Date.now();
+  const stepsMs: Partial<Record<CaptureStep, number>> = {};
   try {
     // CHROMIUM_EXECUTABLE_PATH: another Chromium binary, as in the tests (unset in Docker).
     const snapshot = await capturePage(url, {
       executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+      onStep: (step, durationMs) => (stepsMs[step] = durationMs),
     });
     const { finalUrl, status, title, truncated, screen } = snapshot;
     const blocks = snapshot.blocks.length;
@@ -31,7 +33,18 @@ for (const url of urls) {
     const durationMs = Date.now() - started;
     console.log(
       JSON.stringify(
-        { url, finalUrl, status, title, screen, blocks, truncated, firstScreen, durationMs },
+        {
+          url,
+          finalUrl,
+          status,
+          title,
+          screen,
+          blocks,
+          truncated,
+          firstScreen,
+          durationMs,
+          stepsMs,
+        },
         null,
         2,
       ),
