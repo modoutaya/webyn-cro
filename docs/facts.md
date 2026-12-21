@@ -11,7 +11,7 @@ jamais les contredire.
 | Fait | Ce que le code mesure |
 | --- | --- |
 | Prix | Le montant donné par la page, s'il est affiché, et s'il est entièrement visible sans défiler |
-| Bouton d'achat | Son libellé, s'il est désactivé, s'il est entièrement visible sans défiler, et le contraste de son texte |
+| Bouton d'achat | Son libellé, s'il est désactivé, et s'il est entièrement visible sans défiler |
 
 « Visible sans défiler » : l'élément est entièrement dans le premier écran, page tout en haut.
 
@@ -20,7 +20,7 @@ Exemple de ce que reçoit le modèle :
 ```text
 ## Mobile (screen 390x664 px)
 - Price: 90 EUR, shown on the page, fully visible without scrolling.
-- Buy button "AJOUTER — 90€": NOT fully visible without scrolling; text/background contrast 11.45:1 (WCAG asks at least 4.5:1).
+- Buy button "AJOUTER — 90€": NOT fully visible without scrolling.
 ```
 
 ## Les règles, et pourquoi
@@ -61,11 +61,6 @@ ordinateur (1280×720) :
     lui, on prendrait l'« ADD TO CART » d'un produit recommandé, à 4 682 px.
   - Une barre d'achat fixée à l'écran compte : sur Le Slip Français, elle rend le bouton visible
     sans défiler.
-- **Contraste.** Rapport WCAG 2 entre la couleur du texte et ce qu'il y a derrière : le fond du
-  bouton, mélangé avec celui de ses parents tant qu'il est transparent (blanc tout au fond). Les
-  couleurs sont converties par le navigateur lui-même (un canvas), ce qui couvre `rgb()`,
-  `oklch()` (bouton d'Allbirds) et les autres notations. WCAG demande au moins 4,5:1 pour un texte
-  normal.
 
 ## Limites connues
 
@@ -76,11 +71,11 @@ ordinateur (1280×720) :
 - **Visibilité** : même règle que le PageModel (`docs/page-model.md`), y compris les parents qui
   découpent. Sur Cabaïa mobile, un bouton d'ajout rapide de la fenêtre de recherche fermée passait
   pour le bouton d'achat avant cette règle.
-- **Contraste sur image ou dégradé** : non mesuré (la couleur sous le texte n'est pas connue).
 - **Prix converti** : le secours prend le texte « prix seul » le plus haut. Un total de panier
   affiché plus haut que le prix (« 12,00 € » dans l'en-tête) serait pris à sa place, mais
   seulement si aucun texte ne montre un montant des données.
 - **Non mesuré** : nombre de boutons d'appel à l'action, avis, livraison, retours.
+- **Couleurs et contraste** : non mesurés, le marchand ne peut pas les changer.
 
 ## Vérifier sur de vraies pages
 

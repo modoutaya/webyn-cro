@@ -96,9 +96,6 @@ export function renderPageContent(snapshot: Pick<PageSnapshot, "sections" | "blo
 
 const FACT_TITLES: Record<Viewport, string> = { mobile: "## Mobile", desktop: "## Desktop" };
 
-/** WCAG 2 minimum contrast for normal text (level AA). */
-const MIN_CONTRAST = 4.5;
-
 const visibility = (aboveFold: boolean) =>
   aboveFold ? "fully visible without scrolling" : "NOT fully visible without scrolling";
 
@@ -106,7 +103,7 @@ const visibility = (aboveFold: boolean) =>
  * The measured facts per screen size, one line per fact:
  *   ## Mobile (screen 390x664 px)
  *   - Price: 90 EUR, shown on the page, fully visible without scrolling.
- *   - Buy button "AJOUTER — 90€": NOT fully visible without scrolling; contrast 11.45:1 …
+ *   - Buy button "AJOUTER — 90€": NOT fully visible without scrolling.
  */
 export function renderFacts(facts: readonly ViewportFacts[]): string {
   return facts
@@ -119,14 +116,10 @@ export function renderFacts(facts: readonly ViewportFacts[]): string {
             : "in the page's product data, but no visible text shows it.");
       let buttonLine = "- Buy button: no visible button with a purchase label.";
       if (buyButton) {
-        const contrast =
-          buyButton.contrast === null
-            ? "contrast not measurable (image or gradient background)"
-            : `text/background contrast ${buyButton.contrast}:1 (WCAG asks at least ${MIN_CONTRAST}:1)`;
         // The label is page text: JSON quoting keeps it on one line, inside its quotes.
         buttonLine =
           `- Buy button ${JSON.stringify(neutralize(buyButton.label))}` +
-          `${buyButton.disabled ? " (disabled)" : ""}: ${visibility(buyButton.aboveFold)}; ${contrast}.`;
+          `${buyButton.disabled ? " (disabled)" : ""}: ${visibility(buyButton.aboveFold)}.`;
       }
       return [
         `${FACT_TITLES[viewport]} (screen ${screen.width}x${screen.height} px)`,

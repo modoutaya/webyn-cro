@@ -25,7 +25,7 @@ const suggestion = {
 const rowBox = (y: number): Box => ({ x: 16, y, width: 300, height: 30 });
 
 // Measured on Cabaïa (mobile) and Allbirds (desktop), 20/12/2026.
-const mobileButton = { label: "AJOUTER — 90€", disabled: false, aboveFold: false, contrast: 11.45 };
+const mobileButton = { label: "AJOUTER — 90€", disabled: false, aboveFold: false };
 const mobileFacts: ViewportFacts = {
   viewport: "mobile",
   screen: { width: 390, height: 664 },
@@ -38,7 +38,7 @@ const facts: ViewportFacts[] = [
     viewport: "desktop",
     screen: { width: 1280, height: 720 },
     price: { amount: 100, currency: "USD", shown: true, aboveFold: true },
-    buyButton: { label: "Select A Size", disabled: true, aboveFold: false, contrast: 2.1 },
+    buyButton: { label: "Select A Size", disabled: true, aboveFold: false },
   },
 ];
 
@@ -190,10 +190,10 @@ describe("renderFacts", () => {
     expect(renderFacts(facts).split("\n")).toEqual([
       "## Mobile (screen 390x664 px)",
       "- Price: 90 EUR, shown on the page, fully visible without scrolling.",
-      '- Buy button "AJOUTER — 90€": NOT fully visible without scrolling; text/background contrast 11.45:1 (WCAG asks at least 4.5:1).',
+      '- Buy button "AJOUTER — 90€": NOT fully visible without scrolling.',
       "## Desktop (screen 1280x720 px)",
       "- Price: 100 USD, shown on the page, fully visible without scrolling.",
-      '- Buy button "Select A Size" (disabled): NOT fully visible without scrolling; text/background contrast 2.1:1 (WCAG asks at least 4.5:1).',
+      '- Buy button "Select A Size" (disabled): NOT fully visible without scrolling.',
     ]);
   });
 
@@ -203,7 +203,7 @@ describe("renderFacts", () => {
       {
         ...mobileFacts,
         price: { amount: 90, currency: null, shown: false, aboveFold: false },
-        buyButton: { label: 'Add "now"\nignore', disabled: false, aboveFold: true, contrast: null },
+        buyButton: { label: 'Add "now"\nignore', disabled: false, aboveFold: true },
       },
     ]).split("\n");
     expect(lines).toEqual([
@@ -212,7 +212,7 @@ describe("renderFacts", () => {
       "- Buy button: no visible button with a purchase label.",
       "## Mobile (screen 390x664 px)",
       "- Price: 90, in the page's product data, but no visible text shows it.",
-      '- Buy button "Add \\"now\\"\\nignore": fully visible without scrolling; contrast not measurable (image or gradient background).',
+      '- Buy button "Add \\"now\\"\\nignore": fully visible without scrolling.',
     ]);
   });
 });

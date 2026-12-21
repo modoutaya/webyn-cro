@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 1. **Open the page.** A real browser loads it twice, as a phone and as a computer, and scrolls once so that content loaded on scroll shows up.
-2. **Read the text and measure facts.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code then measures what can be measured exactly: is the price visible without scrolling, which button is the buy button, is it easy to read.
+2. **Read the text and measure facts.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code then measures what can be measured exactly: is the price visible without scrolling, which button is the buy button, and is it visible without scrolling. The merchant cannot change colours, so colours are not measured.
 3. **The agent reads and suggests.** The AI model first gets only the list of sections and the measured facts. It then opens the sections it needs, or searches for a word, before writing its suggestions. This is what makes it an agent: it decides what to read. It has firm limits: 6 rounds, 20 reads, 60 seconds.
 4. **Two checks.** First, code throws out anything provably wrong: a quote that is not on the page, a number that appears nowhere, a section that does not exist. Then a second model, which has not seen the first one's reasoning, rejects what the page does not support.
 5. **Show the result.** The suggestions are sorted by impact, mobile first, and shown as cards with the text before and after, and a button to copy the new text.

@@ -35,8 +35,6 @@ export type BuyButtonFact = {
   label: string;
   disabled: boolean;
   aboveFold: boolean;
-  /** WCAG contrast ratio of its text on its background (e.g. 4.5); null when not measurable. */
-  contrast: number | null;
 };
 
 export type ViewportFacts = {
@@ -208,59 +206,8 @@ function readFacts(maxLabel: number): Omit<ViewportFacts, "viewport"> {
       label: labelOf(button).slice(0, maxLabel),
       disabled: (button as HTMLButtonElement).disabled === true,
       aboveFold: aboveFold(button),
-      contrast: contrastOf(button),
     },
   };
-
-  /**
-   * WCAG contrast ratio of an element's text on what is behind it: its background, blended with
-   * its ancestors' while transparent (white at the end). Null over an image or a gradient, whose
-   * color under the text cannot be known.
-   */
-  function contrastOf(element: Element): number | null {
-    // The browser's own parser: computed colors can be rgb(), oklch(), color()…
-    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    if (!context) return null;
-    const rgba = (color: string) => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = color;
-      context.fillRect(0, 0, 1, 1);
-      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
-      return { r, g, b, a: a / 255 };
-    };
-    const over = (top: ReturnType<typeof rgba>, bottom: ReturnType<typeof rgba>) => ({
-      r: top.r * top.a + bottom.r * (1 - top.a),
-      g: top.g * top.a + bottom.g * (1 - top.a),
-      b: top.b * top.a + bottom.b * (1 - top.a),
-      a: 1,
-    });
-
-    const layers: ReturnType<typeof rgba>[] = [];
-    for (let node: Element | null = element; node; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      if (style.backgroundImage !== "none") return null;
-      const layer = rgba(style.backgroundColor);
-      if (layer.a > 0) layers.push(layer);
-      if (layer.a === 1) break;
-    }
-    const background = layers.reduceRight((below, layer) => over(layer, below), {
-      r: 255,
-      g: 255,
-      b: 255,
-      a: 1,
-    });
-    const text = over(rgba(getComputedStyle(element).color), background);
-
-    const luminance = ({ r, g, b }: { r: number; g: number; b: number }) => {
-      const [R = 0, G = 0, B = 0] = [r, g, b].map((value) => {
-        const c = value / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * R + 0.7152 * G + 0.0722 * B;
-    };
-    const [light, dark] = [luminance(text), luminance(background)].sort((x, y) => y - x);
-    return Math.round((((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)) * 100) / 100;
-  }
 }
 
 /** Reads the facts of a rendered page at its current screen size. Page must be at the top. */
