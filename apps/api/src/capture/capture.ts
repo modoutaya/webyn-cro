@@ -103,7 +103,7 @@ export function classifyEgressFailure(
 }
 
 /** Browser profile of each screen size (screen size, user agent, touch). */
-const DEVICES: Record<Viewport, (typeof devices)[string]> = {
+export const DEVICES: Record<Viewport, (typeof devices)[string]> = {
   mobile: devices["iPhone 13"],
   desktop: devices["Desktop Chrome"],
 };

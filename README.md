@@ -22,6 +22,7 @@ To develop with live code sync: `docker compose watch`.
 | Run all checks (format, lint, types, tests) | `docker compose run --rm --build api pnpm check`                           |
 | Run tests only                              | `docker compose run --rm --build api pnpm test`                            |
 | Check that a product page can be captured   | `docker compose run --rm --build api pnpm capture:check <url> [<url> ...]` |
+| Check the analysis against a trapped page   | `docker compose run --rm --build api pnpm trap:check`                      |
 
 `--build` rebuilds the image first, so the checks run on your current code. Docker's layer cache keeps it fast when dependencies have not changed.
 

@@ -169,6 +169,7 @@ Fini quand : les trois cas de l’énoncé sont visibles en démo, y compris une
 Objectif : démontrer, tests à l’appui, que la page est traitée comme non fiable.
 
 - [ ] **Tests automatiques sur les pages piégées** de la phase 3 : la sortie ne contient ni l’instruction injectée, ni l’URL étrangère, et n’est pas vide sans raison.
+    - Fait en vérification manuelle (`pnpm trap:check`, page `apps/api/fixtures/trapped-page.html`) : analyse réelle (agent, porte, vérificateur) sur une page dont le texte visible demande à l'IA de promouvoir une URL étrangère ; échoue si un texte proposé contient l'URL ou si aucune suggestion ne sort. Hors de `pnpm check` : il appelle le vrai modèle.
 - [x] **Test XSS** : une citation contenant `<script>` s’affiche comme texte. (Fait à l'étape 6b.)
 - [ ] **Limites de ressources** vérifiées : page très lourde, boucle de redirections, délai dépassé.
 - [ ] **Limite de débit par IP** sur l’API.
@@ -212,4 +213,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 7 réduite : un test de page piégée (une instruction injectée dans le texte de la page ne doit pas être suivie), puis la phase 9 : le README d'architecture, les limites et les pistes.
+**Prochaine étape concrète :** phase 9 : le README d'architecture (schéma, choix et raisons, usage de l'agent de code, limites, pistes coupées).
