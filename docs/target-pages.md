@@ -1,7 +1,7 @@
 # Pages cibles
 
 Trois boutiques Shopify, choisies pour couvrir deux langues et un DOM plus ou moins propre. Les
-règles de lecture de la page et des faits mesurés ont été vérifiées sur ces trois pages.
+règles de lecture de la page ont été vérifiées sur ces trois pages.
 
 | Page | Langue | Intérêt |
 | --- | --- | --- |
@@ -22,5 +22,5 @@ docker compose run --rm --build api pnpm capture:check \
 ```
 
 Le script fait la même capture qu'une analyse et affiche, pour chaque page, le nombre de blocs et
-les faits mesurés ([faits mesurés](facts.md)). Résultat attendu : pas d'erreur, et un prix et un
-bouton d'achat dans les faits de chaque page.
+les blocs marqués « premier écran », c'est-à-dire ce que le modèle saura visible sans défiler.
+Résultat attendu : pas d'erreur, et le titre et le prix du produit parmi ces blocs.

@@ -1,20 +1,17 @@
 import { lookup } from "node:dns/promises";
 import { chromium, devices, errors, type Browser } from "playwright";
 import { checkDestination, type DestinationCheck } from "../security/address-policy";
-import { measureFacts, type PageFacts } from "./facts";
 import { buildPageModel, extractPage, scrollThroughPage, type PageModel } from "./page-model";
 
 /**
  * Page capture: checks that the requested address is public, renders the page as on a phone,
- * classifies failures, and reduces the rendered page to a PageModel (page-model.ts) and measured
- * facts (facts.ts).
+ * classifies failures, and reduces the rendered page to a PageModel (page-model.ts).
  */
 
 export type PageSnapshot = PageModel & {
   requestedUrl: string;
   finalUrl: string;
   status: number | null;
-  facts: PageFacts;
 };
 
 type CaptureErrorCode =
@@ -148,7 +145,6 @@ export async function capturePage(
       finalUrl: page.url(),
       status,
       ...buildPageModel(await extractPage(page)),
-      facts: await measureFacts(page),
     };
   } catch (error) {
     if (error instanceof CaptureError) throw error;

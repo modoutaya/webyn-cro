@@ -11,8 +11,8 @@ import { LlmAnalysisOutput } from "./schema";
 import { TOOLS, describeToolCall, runTool } from "./tools";
 
 /**
- * The analyst agent: a loop written by hand. The model gets the page outline and the
- * facts, asks for tools to read the page, gets their results, and answers with the suggestions
+ * The analyst agent: a loop written by hand. The model gets the page outline, asks for tools to
+ * read the page, gets their results, and answers with the suggestions
  * once it asks for no more tools. Bounded: at the limit, it must answer with what it read.
  */
 

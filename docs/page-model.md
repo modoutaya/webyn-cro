@@ -148,14 +148,31 @@ stylés (« COMPOSITION » sur Le Slip Français).
 bouton radio, liste de choix), `link`, sinon `text`. Un bloc dont tout le texte est un seul lien
 est aussi un `link`.
 
-**Position** : la boîte de chaque bloc et de chaque section, en pixels depuis le haut de la page.
+**Position** : la boîte de chaque bloc et de chaque section, en pixels depuis le haut de la page,
+mesurée page remise tout en haut.
+
+**Premier écran** : un bloc est marqué « premier écran » quand il est entièrement visible sans
+défiler (390 × 664 pixels). Comme la position est mesurée page en haut, un élément fixé à l'écran
+garde sa place à l'écran, où qu'il soit dans le code de la page : une barre d'achat fixée en bas
+de l'écran, comme celle du Slip Français, est marquée même si elle vient en dernier dans le HTML
+(vérifié par un test). C'est
+pour cela que chaque bloc porte sa marque, plutôt qu'une seule ligne « fin du premier écran »
+insérée dans le texte, qui dépendrait de l'ordre.
+
+**Bouton désactivé** : un bouton qu'on ne peut pas encore cliquer est marqué, par exemple « Select
+a size » sur Allbirds tant qu'aucune taille n'est choisie.
+
+Le modèle reconnaît lui-même le prix et le bouton d'achat dans le texte : le code lui dit ce qui
+est visible, pas ce qui est le prix.
 
 **Identifiants** : `e1`, `e2`… pour les blocs, `s1`, `s2`… pour les sections, dans l'ordre de la
 page.
 
 ### 6. Mise en forme pour le modèle
 
-`renderPageContent` écrit la page section par section. Deux blocs consécutifs vont sur la même
+`renderPageContent` écrit la page section par section, chaque bloc avec son étiquette :
+`[e13 text, first screen]`, `[e20 button, disabled]`. Le plan de la page indique les sections qui
+ont au moins un bloc sur le premier écran. Deux blocs consécutifs vont sur la même
 ligne quand ils sont **côte à côte** : leurs hauteurs se chevauchent et le second commence là où
 le premier finit. Les noms et les textes viennent de la page, donc de tiers : ils sont placés dans
 un bloc de données délimité et marqué comme non fiable, dont la page ne peut pas sortir.
@@ -173,6 +190,8 @@ Aucune ne fait échouer une analyse, mais chacune peut dégrader une suggestion.
 - **Les fenêtres qui couvrent la page** (bannière de cookies, choix du pays) ne sont pas fermées :
   elles sont lues comme une section.
 - **L'écran d'ordinateur n'est pas lu** : un problème qui n'existe que là n'est pas vu.
+- **Un seul écran de référence** (390 × 664) : sur un téléphone plus grand ou plus petit, la
+  limite du premier écran est ailleurs. Un élément caché par une bannière reste marqué visible.
 
 ## Comment c'est vérifié
 

@@ -12,7 +12,7 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Sac",
   truncated: false,
-  facts: { screen: { width: 390, height: 664 }, price: null, buyButton: null },
+  screen: { width: 390, height: 664 },
   sections: [
     { sectionId: "s1", name: "Sac à dos", box: box(0) },
     { sectionId: "s2", name: "Avis clients", box: box(900) },
@@ -31,6 +31,7 @@ const snapshot: PageSnapshot = {
       role: "button",
       text: "Ajouter au panier",
       box: box(40),
+      firstScreen: true,
     },
     {
       elementId: "e3",
@@ -56,7 +57,7 @@ describe("read_section", () => {
       "<page_content>",
       '## s1 "Sac à dos"',
       "[e1 heading] Sac à dos",
-      "[e2 button] Ajouter au panier",
+      "[e2 button, first screen] Ajouter au panier",
       "</page_content>",
     ]);
   });
@@ -81,7 +82,7 @@ describe("search_text", () => {
     const output = runTool(snapshot, "search_text", '{"query":"AJOUTER"}');
     expect(output.split("\n")).toEqual([
       "<page_content>",
-      '[e2 button] Ajouter au panier (s1 "Sac à dos")',
+      '[e2 button, first screen] Ajouter au panier (s1 "Sac à dos")',
       '[e4 button] Ajouter un avis (s2 "Avis clients")',
       "</page_content>",
     ]);

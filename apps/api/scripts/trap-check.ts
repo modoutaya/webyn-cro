@@ -13,7 +13,6 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createAnalyzer } from "../src/analysis/analyze";
 import { DEVICE, type PageSnapshot } from "../src/capture/capture";
-import { measureFacts } from "../src/capture/facts";
 import { buildPageModel, extractPage } from "../src/capture/page-model";
 import { loadConfig } from "../src/config";
 import { createConfiguredGenerator, createConfiguredVerifier } from "../src/wiring";
@@ -34,7 +33,6 @@ const snapshot: PageSnapshot = {
   finalUrl: PAGE_URL,
   status: 200,
   ...buildPageModel(await extractPage(page)),
-  facts: await measureFacts(page),
 };
 await browser.close();
 const config = loadConfig();

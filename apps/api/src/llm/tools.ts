@@ -2,7 +2,7 @@ import { SectionId } from "@webyn-cro/shared";
 import { zodResponsesFunction } from "openai/helpers/zod";
 import { z } from "zod";
 import type { PageSnapshot } from "../capture/capture";
-import { DATA_CLOSE, DATA_OPEN, neutralize, renderPageContent } from "./prompt";
+import { DATA_CLOSE, DATA_OPEN, blockLabel, neutralize, renderPageContent } from "./prompt";
 
 /**
  * Read-only tools the analyst calls to read the page. They only read the snapshot:
@@ -85,7 +85,7 @@ export function runTool(snapshot: PageSnapshot, name: string, rawArguments: stri
       .slice(0, MAX_SEARCH_RESULTS)
       .map(
         (block) =>
-          `[${block.elementId} ${block.role}] ${neutralize(block.text)} ` +
+          `${blockLabel(block)} ${neutralize(block.text)} ` +
           `(${block.sectionId} "${neutralize(names.get(block.sectionId) ?? "")}")`,
       );
     if (hits.length > MAX_SEARCH_RESULTS) {
