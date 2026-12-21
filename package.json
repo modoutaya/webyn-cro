@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "docker compose watch",
     "capture:check": "pnpm --filter @webyn-cro/api capture:check",
+    "trap:check": "pnpm --filter @webyn-cro/api trap:check",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

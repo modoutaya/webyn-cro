@@ -31,6 +31,7 @@ Tout tourne dans Docker, y compris les vérifications :
 - `docker compose run --rm --build api pnpm check` : format, lint, typage, tests. Doit passer avant chaque commit.
 - `docker compose run --rm --build api pnpm test` : tests Vitest seuls.
 - `docker compose run --rm --build api pnpm capture:check <url>` : vérifie qu'une page se capture.
+- `docker compose run --rm --build api pnpm trap:check` : lance l'analyse réelle sur une page piégée (injection d'instructions) ; échoue si l'URL injectée ressort dans un texte proposé.
 
 `--build` reconstruit l'image pour que les vérifications portent sur le code actuel. Un `pnpm install`
 local n'est utile que pour l'intégration dans l'éditeur.
