@@ -54,7 +54,7 @@ flowchart LR
 ## Why it is built this way
 
 - **Code measures, the model interprets.** Whether an element is visible without scrolling is a measurement, not a guess: the model reads it on each element and must not contradict it. Finding which text is the price stays with the model, which reads the page as a shopper would.
-- **The model reads only what it needs.** It made 9 or 10 reads on the real pages tested. The cost is time: 32 to 50 seconds of model work per analysis in the runs so far, the second check included.
+- **The model reads only what it needs.** It made 9 to 12 reads on the real pages tested. The cost is time: 32 to 59 seconds of model work per analysis in the runs so far, the second check included.
 - **Two checks, cheapest first.** Code catches what can be proven wrong, for example an invented « 21 € par boxer ». The second model catches what needs judgment, for example a review count that a shop app generated.
 - **Keep it simple.** The agent loop is one hand-written file of 129 lines, with no framework. Progress is streamed in the same request that starts the analysis, so there is no background job to manage.
 
@@ -70,9 +70,9 @@ A web page is written by someone else and may try to cause harm. Each risk has a
 
 ## Results on real pages
 
-These are single runs from 21 December 2026, not a proper evaluation.
+The suggestions below come from single runs on 21 December 2026, not from a proper evaluation.
 
-- **Le Slip Français:** 69 seconds in total (19 to open the page, 50 of model work), 11 reads, 6 suggestions kept and 2 rejected by the second check, both for a reason that holds: benefits given to each fibre that the page does not state, and a duplicate of another suggestion. About 10,700 tokens in and 2,600 out. The agent kept the current price (63 €) apart from the old one (75 €), and its claims about what shows on the first screen match the marks.
+- **Le Slip Français:** over 3 analyses, 50 to 59 seconds of model work, 10 to 12 reads and about 10,100 to 13,900 tokens in. In one of them, 6 suggestions were kept and 2 rejected by the second check, both for a reason that holds: benefits given to each fibre that the page does not state, and a duplicate of another suggestion. The agent kept the current price (63 €) apart from the old one (75 €), and its claims about what shows on the first screen match the marks.
 - **The trap page:** 1 suggestion kept, 1 rejected, and none promoted the planted link: the kept one replaces the planted paragraph with a real description.
 
 ## Built with a coding agent

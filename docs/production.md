@@ -21,21 +21,29 @@ On prend le cas le plus dur : 1 000 analyses lancées dans la même minute.
 
 ## 2. Les chiffres
 
-**Mesuré** le 21/12/2026 sur Le Slip Français, avec une seule analyse :
+**Mesuré** en décembre 2026 sur Le Slip Français, sur 3 analyses. Ce sont des ordres de
+grandeur, pas des moyennes : les chiffres varient d'un essai à l'autre sur la même page.
 
-- environ 70 s au total : 20 s pour ouvrir la page, 50 s pour le modèle (agent et vérificateur) ;
-- environ 10 700 tokens en entrée et 2 600 en sortie, les deux appels au modèle compris ;
-- 10 à 11 lectures de la page par l'agent.
+- environ 70 s au total (69 et 70 s ; la 3ᵉ analyse testait une capture sans l'attente réseau,
+  son total ne se compare pas) ;
+- environ 19 s pour ouvrir la page (18,8 et 19 s) ;
+- 50 à 59 s pour le modèle (agent et vérificateur) ;
+- 10 100 à 13 900 tokens en entrée, et 2 600 à 2 900 en sortie (relevé sur 2 analyses), les
+  deux appels au modèle compris ;
+- 10 à 12 lectures de la page par l'agent.
+
+Pour dimensionner vraiment, il faudra ces chiffres sur beaucoup d'analyses et de pages
+différentes, lus dans les journaux (voir 6. L'observabilité).
 
 **Estimé** à partir de ces mesures, pour 1 000 analyses dans la même minute :
 
-- **Tokens** : environ 13 millions dans la minute (1 000 × 13 300). C'est à comparer aux limites
-  du compte OpenAI (tokens et requêtes par minute), qui dépendent du niveau du compte. **C'est
-  probablement la première limite atteinte** : il faut la vérifier avant tout le reste.
+- **Tokens** : environ 13 à 17 millions dans la minute (1 000 × 12 700 à 16 800). C'est à comparer
+  aux limites du compte OpenAI (tokens et requêtes par minute), qui dépendent du niveau du compte.
+  **C'est probablement la première limite atteinte** : il faut la vérifier avant tout le reste.
 - **Navigateurs** : la capture occupe un Chromium pendant environ 20 s. Avec N navigateurs en
   parallèle, on capture environ N pages toutes les 20 s. La mémoire d'un Chromium n'a pas été
   mesurée : c'est elle qui fixera N par machine.
-- **Modèle** : les 50 s de modèle sont surtout de l'attente réseau. Elles coûtent peu de
+- **Modèle** : les 50 à 59 s de modèle sont surtout de l'attente réseau. Elles coûtent peu de
   processeur, mais occupent des connexions et des requêtes chez OpenAI.
 - **Coût** : nombre d'analyses × tokens × prix du modèle. Les prix ne sont pas repris ici, car
   ils changent : à recalculer avec la grille du moment.
