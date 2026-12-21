@@ -194,12 +194,15 @@ Fini quand : une analyse peut être retrouvée et rejouée à partir de son iden
 
 Objectif : que l’évaluateur comprenne en 5 minutes ce qui a été fait, pourquoi, et ce qui reste.
 
-- [ ] **README** : lancement en une commande (Docker Compose si PostgreSQL est utilisé), variables d’environnement, page choisie.
-- [ ] **Section architecture** : agent vs déterministe, bornage des étapes et du coût, défenses contre le contenu non fiable. Elle reprend `docs/architecture.md`, mise à jour avec ce qui a réellement été construit.
-- [ ] **Résultats mesurés** : tableau de `pnpm eval` (rappel, rejets, coût, durée). Uniquement des chiffres obtenus, aucun chiffre estimé.
-- [ ] **Exemple de sortie réelle** sur la page choisie, avec captures d’écran de l’interface.
-- [ ] **Limites et suite** : ce qui n’est pas fait, ce qui serait fait ensuite (test A/B des suggestions, apprentissage sur les résultats).
-- [ ] **Usage de l’agent de code** : résumé de `docs/agent-log.md`.
+- [x] **README** : lancement en une commande (Docker Compose si PostgreSQL est utilisé), variables d’environnement, page choisie.
+- [x] **Section architecture** : agent vs déterministe, bornage des étapes et du coût, défenses contre le contenu non fiable. Elle reprend `docs/architecture.md`, mise à jour avec ce qui a réellement été construit.
+    - Fait dans le README (schéma, étapes, choix et raisons, tableau des menaces et de leurs preuves) ; `docs/architecture.md` porte en tête un avertissement : document de conception, écarts dans le README et le plan.
+- [x] **Résultats mesurés** : tableau de `pnpm eval` (rappel, rejets, coût, durée). Uniquement des chiffres obtenus, aucun chiffre estimé.
+    - Fait sans `pnpm eval` (coupé) : tableau des essais réels du 21/12 (durée, capture, appels d'outils, gardées, rejetées), présentés comme des essais isolés, pas une évaluation.
+- [x] **Exemple de sortie réelle** sur la page choisie, avec captures d’écran de l’interface.
+    - Fait avec une suggestion réelle citée en tête du README ; pas de capture d'écran dans le dépôt.
+- [x] **Limites et suite** : ce qui n’est pas fait, ce qui serait fait ensuite (test A/B des suggestions, apprentissage sur les résultats).
+- [x] **Usage de l’agent de code** : résumé de `docs/agent-log.md`.
 
 Fini quand : quelqu’un qui n’a jamais vu le projet le lance et comprend les choix en lisant seulement le README.
 
@@ -215,4 +218,4 @@ README. Une particularité de site rencontrée en route est notée comme limite,
 | P0 | Phase 4 (agent avec outils en lecture seule, porte de validation), phase 5 simplifiée (vérificateur, ordre calculé), base de la phase 6 (étapes pendant l'attente, message par erreur, 10 suggestions présentables), phase 7 réduite (pages piégées, XSS), phase 9 | Exigé par l'énoncé |
 | Coupé, pistes du README | Fin de la phase 2 (faits de l'étape 3b, détection de page produit, bannières cookies, captures d'écran, snapshot sur disque, origine des textes), phase 3 hors pages piégées, phase 8, limite de débit, PostgreSQL, file, cache, déploiement | Utile en production, hors attente de l'exercice |
 
-**Prochaine étape concrète :** phase 9 : le README d'architecture (schéma, choix et raisons, usage de l'agent de code, limites, pistes coupées).
+**Prochaine étape concrète :** tout le périmètre retenu est fait. Reste, si le temps le permet : une relecture du README par quelqu'un qui découvre le projet (le critère « Fini quand » de la phase 9).
