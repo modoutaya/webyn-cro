@@ -4,8 +4,8 @@
 
 > Document de conception écrit avant la réalisation. Ce qui a été réellement construit, et en plus
 > simple sur plusieurs points (pas de verdict « réviser », pas de capture d'écran, pas de tâche en
-> arrière-plan), est décrit dans le [README](../README.md) ; les écarts et leurs raisons sont dans
-> [PLAN.md](../PLAN.md) (ligne de coupe) et le [journal](agent-log.md).
+> arrière-plan), est décrit dans le [README](../README.md), avec ce qui a été laissé de côté et
+> pourquoi.
 
 ## Lecture de l’énoncé
 

@@ -87,7 +87,7 @@ The two rejections of the full run on Le Slip Français were justified: "the cit
 
 ## How the coding agent was used
 
-The project was built with a coding agent (Claude), directed step by step. The working rules: decide nothing without verifying it first (on the real pages, in a real browser), keep the simplest implementation, check that each test can fail (by breaking the code on purpose), and have the human run what needs the real web and the API key. The [agent log](docs/agent-log.md) records what was delegated and what had to be corrected, for example: a tag list that lost every price, a shoe size read as a price, a closed search panel read as visible, a price in cents added to the page data by a script, a test that looked like it covered a rule but did not, and claims of the agent that a measurement later proved wrong.
+The project was built with a coding agent (Claude), directed step by step. The working rules: decide nothing without verifying it first (on the real pages, in a real browser), keep the simplest implementation, check that each test can fail (by breaking the code on purpose), and have the human run what needs the real web and the API key. Mistakes caught along the way include: a tag list that lost every price, a shoe size read as a price, a closed search panel read as visible, a price in cents added to the page data by a script, a test that looked like it covered a rule but did not, and claims of the agent that a measurement later proved wrong.
 
 ## Known limits
 
@@ -102,7 +102,7 @@ The project was built with a coding agent (Claude), directed step by step. The w
 
 ## Next steps (cut on purpose)
 
-The brief is sized for a few hours; these were left out to keep to it ([cut line](PLAN.md#ligne-de-coupe)):
+The brief is sized for about four hours, so the scope kept what it asks for (an LLM in the product, an agentic analysis, the page treated as untrusted, a UI that handles waiting, errors and 10 suggestions). These were left out:
 
 - an evaluation set: frozen snapshots and pages with planted defects, scored by a `pnpm eval` (recall, rejections, cost, duration), and several runs per page;
 - screenshots for the model, cookie-banner dismissal, product-page detection;
@@ -125,9 +125,7 @@ Local Node.js is optional (editor integration only): Node.js 26+ and pnpm 10.28.
 Project documentation is written in French.
 
 - [Initial design](docs/architecture.md) (written before the build; this README describes what was built)
-- [Implementation plan](PLAN.md)
 - [Target pages](docs/target-pages.md)
 - [Egress proxy (SSRF protection)](docs/egress-proxy.md)
 - [From a web page to the PageModel](docs/page-model.md)
 - [Measured facts](docs/facts.md)
-- [Coding agent log](docs/agent-log.md)

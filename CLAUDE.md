@@ -9,12 +9,10 @@ quoi changer, dans quel ordre et pourquoi. Le marchand ne peut modifier que les 
 et l'ordre des sections.
 
 - Architecture : `docs/architecture.md` (à lire avant toute modification structurante).
-- Plan et avancement : `PLAN.md` (cocher les tâches terminées).
 - Pages cibles : `docs/target-pages.md`.
 - Proxy de sortie (SSRF) : `docs/egress-proxy.md`.
 - De la page web au PageModel : `docs/page-model.md`.
 - Faits mesurés : `docs/facts.md`.
-- Journal d'usage de l'agent de code : `docs/agent-log.md` (y ajouter une entrée par session).
 
 ## Structure
 
@@ -47,5 +45,5 @@ local n'est utile que pour l'intégration dans l'éditeur.
 - Un test accompagne chaque logique déterministe (garde SSRF, porte de validation, score).
 - Ne jamais commiter `.env`. Les nouvelles variables vont dans `.env.example` et `apps/api/src/config.ts`.
 - Code en anglais : commentaires, noms de variables, fonctions et types, messages de log et d'erreur,
-  noms de tests, messages de commit et noms de branches. Le `README.md` est en anglais. Restent en français : la documentation (`docs/`, `PLAN.md`, `CLAUDE.md`), le texte
+  noms de tests, messages de commit et noms de branches. Le `README.md` est en anglais. Restent en français : la documentation (`docs/`, `CLAUDE.md`), le texte
   affiché au marchand, et les données de test qui imitent une page française.
