@@ -1,12 +1,12 @@
 import { BlockList, isIP } from "node:net";
 
 /**
- * Which network destinations the capture browser may reach.
+ * Which addresses an analysis may open.
  *
- * The analysed URL comes from an untrusted user and the page itself is untrusted: without this
- * policy, the server could be made to call internal services (SSRF), e.g. cloud metadata at
- * 169.254.169.254 or an admin service on the private network. Checks always run on the
- * *resolved* addresses, so DNS names and unusual IP spellings cannot get around them.
+ * The analysed URL comes from an untrusted user: without this policy, the server could be made to
+ * call internal services (SSRF), e.g. cloud metadata at 169.254.169.254 or an admin service on the
+ * private network. The check runs on the *resolved* addresses, so DNS names and unusual IP
+ * spellings cannot get around it.
  */
 
 const BLOCKED_RANGES: ReadonlyArray<[address: string, prefix: number, type: "ipv4" | "ipv6"]> = [

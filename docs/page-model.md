@@ -52,7 +52,7 @@ raccourcir ; les prix sont en francs CFA, le site choisissant la devise selon l'
 
 ```mermaid
 flowchart TD
-    A[URL] --> B[1. Rendu dans Chromium<br/>profil téléphone,<br/>derrière le proxy de sortie]
+    A[URL] --> B[1. Rendu dans Chromium<br/>profil téléphone,<br/>après vérification de l'adresse]
     B --> C[2. Défilement jusqu'en bas<br/>puis retour en haut]
     C --> D[3. Blocs de texte visibles<br/>un seul passage, ordre de lecture]
     D --> E[4. Sections<br/>ouvrir main et ce qui l'enveloppe]
@@ -65,9 +65,9 @@ Les étapes 1 et 2 sont dans `capture.ts`, les étapes 3 à 5 dans `page-model.t
 
 ### 1. Rendu
 
-Chromium ouvre la page avec le profil iPhone 13 de Playwright, en langue française, tout le
-trafic passant par le [proxy de sortie](egress-proxy.md), puis attend que le réseau se calme
-(10 s au plus). Seul l'écran de téléphone est lu : la plupart des clients achètent sur
+Le code vérifie d'abord que l'adresse demandée est publique (pas une adresse interne) et sur un
+port web. Chromium ouvre ensuite la page avec le profil iPhone 13 de Playwright, en langue
+française, puis attend que le réseau se calme (10 s au plus). Seul l'écran de téléphone est lu : la plupart des clients achètent sur
 téléphone, et lire aussi l'écran d'ordinateur doublait la capture et le texte envoyé au modèle,
 avec les mêmes textes sous deux identifiants.
 

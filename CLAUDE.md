@@ -10,7 +10,6 @@ et l'ordre des sections.
 
 - Fonctionnement et choix : `README.md` (à lire avant toute modification structurante).
 - Pages cibles : `docs/target-pages.md`.
-- Proxy de sortie (SSRF) : `docs/egress-proxy.md`.
 - De la page web au PageModel : `docs/page-model.md`.
 - Faits mesurés : `docs/facts.md`.
 

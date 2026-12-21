@@ -1,4 +1,3 @@
-import dgram from "node:dgram";
 import { once } from "node:events";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -23,23 +22,6 @@ try {
 afterAll(() => browser?.close());
 
 describe.skipIf(!browser)("capturePage", () => {
-  it("aborts with TIMEOUT when a page blocks its main thread", async () => {
-    // The script starts an infinite loop after load: navigation succeeds, extraction would hang.
-    const html = "<p>x</p><script>setTimeout(() => { while (true) {} }, 300)</script>";
-    const started = Date.now();
-    await expect(
-      capturePage(`data:text/html,${encodeURIComponent(html)}`, {
-        totalTimeoutMs: 3_000,
-        navigationTimeoutMs: 2_000,
-        settleTimeoutMs: 1_000,
-        executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
-      }),
-    ).rejects.toMatchObject({ code: "TIMEOUT" });
-    expect(Date.now() - started).toBeLessThan(8_000);
-  }, 15_000);
-});
-
-describe.skipIf(!browser)("capturePage egress policy", () => {
   // Two local servers: "public" (allowed by the test policy) and "internal" (must never be hit).
   let publicServer: http.Server;
   let internalServer: http.Server;
@@ -60,40 +42,20 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
     });
     internalPort = await listen(internalServer);
     publicServer = http.createServer((request, response) => {
-      const internal = `http://127.0.0.1:${internalPort}`;
-      if (request.url === "/redirect") {
-        response.writeHead(302, { location: `${internal}/admin` }).end();
-      } else if (request.url === "/late-redirect") {
-        // Navigates again after load, to a destination the policy blocks.
-        response.writeHead(200, { "content-type": "text/html" });
-        response.end(
-          `<h1>Produit</h1><script>setTimeout(() => (location.href = "${internal}/admin"), 200)</script>`,
-        );
+      response.writeHead(request.url === "/bot" ? 403 : 200, {
+        "content-type": "text/html; charset=utf-8",
+      });
+      if (request.url === "/hang") {
+        // An infinite loop after load: navigation succeeds, extraction would hang.
+        response.end("<p>x</p><script>setTimeout(() => { while (true) {} }, 300)</script>");
       } else if (request.url === "/error-page") {
-        // Port 1 is refused by Chromium itself, before the proxy: Chromium shows its error page.
-        response.writeHead(200, { "content-type": "text/html" });
+        // Port 1 is refused by Chromium itself: Chromium shows its error page.
         response.end(
           `<h1>Produit</h1><script>setTimeout(() => (location.href = "http://127.0.0.1:1/"), 200)</script>`,
-        );
-      } else if (request.url === "/with-script") {
-        response.writeHead(200, { "content-type": "text/html" });
-        response.end(`<h1>Produit</h1><script src="/app.js"></script>`);
-      } else if (request.url === "/app.js") {
-        request.socket.destroy(); // a failed subresource on the page's own host and port
-      } else if (request.url?.startsWith("/webrtc")) {
-        const udpPort = new URL(request.url, "http://x").searchParams.get("port");
-        response.writeHead(200, { "content-type": "text/html" });
-        response.end(
-          `<h1>Produit</h1><script>
-            const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:127.0.0.1:${udpPort}" }] });
-            pc.createDataChannel("d");
-            pc.createOffer().then((offer) => pc.setLocalDescription(offer));
-          </script>`,
         );
       } else if (request.url === "/fade-in") {
         // Content far below the first screen, invisible until it enters the screen (theme
         // animations): only a capture that scrolls can read it.
-        response.writeHead(200, { "content-type": "text/html" });
         response.end(
           `<h1>Produit</h1><div style="height: 3000px"></div>
           <p id="late" style="opacity: 0; transition: opacity 0.1s">Avis clients</p>
@@ -104,14 +66,10 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
           </script>`,
         );
       } else if (request.url === "/bot") {
-        response.writeHead(403, { "content-type": "text/html" });
         response.end("<title>Just a moment...</title><p>Verify you are human</p>");
       } else {
-        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         response.end(
-          `<meta name="viewport" content="width=device-width"><title>Public</title><h1>Produit public</h1>` +
-            `<img src="${internal}/pixel"><iframe src="${internal}/frame"></iframe>` +
-            `<script>fetch("${internal}/api").catch(() => {})</script>`,
+          `<meta name="viewport" content="width=device-width"><title>Public</title><h1>Produit public</h1>`,
         );
       }
     });
@@ -124,44 +82,34 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
     await Promise.all([once(publicServer, "close"), once(internalServer, "close")]);
   });
 
-  const capture = (path: string, settleTimeoutMs = 1_000) =>
+  /** Test policy: only the public server's port is allowed. */
+  const destination = {
+    check: (port: number) =>
+      port === publicPort
+        ? ({ allowed: true } as const)
+        : ({ allowed: false, reason: "test: blocked" } as const),
+  };
+  const capture = (path: string, options: Parameters<typeof capturePage>[1] = {}) =>
     capturePage(`http://127.0.0.1:${publicPort}${path}`, {
-      settleTimeoutMs,
+      settleTimeoutMs: 1_000,
       executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
-      egress: {
-        check: (port: number) =>
-          port === publicPort
-            ? ({ allowed: true } as const)
-            : ({ allowed: false, reason: "test: blocked" } as const),
-      },
+      destination,
+      ...options,
     });
 
-  it("captures the public page while blocking every internal subresource", async () => {
-    internalHits = 0;
+  it("captures the page as on a phone", async () => {
     const snapshot = await capture("/page");
     expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit public"]);
     // Facts measured on the screen of the production profile (iPhone 13).
     expect(snapshot.facts.screen).toEqual({ width: 390, height: 664 });
-    expect(internalHits).toBe(0);
   }, 20_000);
 
-  it("refuses a redirect to an internal address with BLOCKED_URL", async () => {
-    internalHits = 0;
-    await expect(capture("/redirect")).rejects.toMatchObject({ code: "BLOCKED_URL" });
-    expect(internalHits).toBe(0);
-  }, 20_000);
-
-  it("refuses a requested URL outside the policy with BLOCKED_URL", async () => {
+  it("refuses a requested address outside the policy with BLOCKED_URL", async () => {
     internalHits = 0;
     await expect(
       capturePage(`http://127.0.0.1:${internalPort}/admin`, {
         executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
-        egress: {
-          check: (port: number) =>
-            port === publicPort
-              ? ({ allowed: true } as const)
-              : ({ allowed: false, reason: "test: blocked" } as const),
-        },
+        destination,
       }),
     ).rejects.toMatchObject({ code: "BLOCKED_URL" });
     expect(internalHits).toBe(0);
@@ -177,11 +125,45 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
     expect(internalHits).toBe(0);
   }, 20_000);
 
+  it("checks the resolved addresses, not the host name", async () => {
+    await expect(
+      capturePage("http://shop.example/products/a", {
+        executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+        destination: { resolve: async () => ["93.184.215.14", "10.0.0.5"] },
+      }),
+    ).rejects.toMatchObject({ code: "BLOCKED_URL" });
+  }, 20_000);
+
+  it("checks the default port of http and https URLs, as real product URLs have none", async () => {
+    const ports: number[] = [];
+    const recordingDestination = {
+      resolve: async () => ["93.184.215.14"],
+      check: (port: number) => {
+        ports.push(port);
+        return { allowed: false, reason: "test: stop here" } as const;
+      },
+    };
+    for (const url of ["http://shop.example/p", "https://shop.example/p"]) {
+      await expect(capturePage(url, { destination: recordingDestination })).rejects.toMatchObject({
+        code: "BLOCKED_URL",
+      });
+    }
+    expect(ports).toEqual([80, 443]);
+  });
+
+  it("refuses a protocol other than http and https", async () => {
+    await expect(
+      capturePage("data:text/html,<p>x</p>", {
+        executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
+      }),
+    ).rejects.toMatchObject({ code: "BLOCKED_URL" });
+  }, 20_000);
+
   it("reports an unresolvable host as UNREACHABLE", async () => {
     await expect(
       capturePage("http://shop.invalid/products/a", {
         executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
-        egress: {
+        destination: {
           resolve: async () => {
             throw new Error("getaddrinfo ENOTFOUND shop.invalid");
           },
@@ -194,33 +176,17 @@ describe.skipIf(!browser)("capturePage egress policy", () => {
     await expect(capture("/bot")).rejects.toMatchObject({ code: "BOT_PROTECTED" });
   }, 20_000);
 
-  it("refuses a later JavaScript redirect to an internal address with BLOCKED_URL", async () => {
-    internalHits = 0;
-    await expect(capture("/late-redirect")).rejects.toMatchObject({ code: "BLOCKED_URL" });
-    expect(internalHits).toBe(0);
-  }, 20_000);
-
   it("never analyses Chromium's own error page", async () => {
     await expect(capture("/error-page")).rejects.toMatchObject({ code: "CAPTURE_FAILED" });
   }, 20_000);
 
-  it("keeps a loaded page when one same-host subresource connection fails", async () => {
-    // The server cuts the connection of /app.js: the proxy records a failure on the page's own
-    // host and port, but the page itself loaded fine.
-    const snapshot = await capture("/with-script");
-    expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit"]);
-  }, 20_000);
-
-  it("sends no WebRTC UDP packet outside the proxy", async () => {
-    const udp = dgram.createSocket("udp4");
-    let packets = 0;
-    udp.on("message", () => (packets += 1));
-    udp.bind(0, "127.0.0.1");
-    await once(udp, "listening");
-    await capture(`/webrtc?port=${udp.address().port}`, 2_000);
-    udp.close();
-    expect(packets).toBe(0);
-  }, 20_000);
+  it("aborts with TIMEOUT when a page blocks its main thread", async () => {
+    const started = Date.now();
+    await expect(
+      capture("/hang", { totalTimeoutMs: 3_000, navigationTimeoutMs: 2_000 }),
+    ).rejects.toMatchObject({ code: "TIMEOUT" });
+    expect(Date.now() - started).toBeLessThan(8_000);
+  }, 15_000);
 
   it("scrolls the page so that content faded in on scroll is captured", async () => {
     const snapshot = await capture("/fade-in");

@@ -1,5 +1,5 @@
 /**
- * Captures product pages exactly as an analysis does (egress proxy, phone screen) and prints
+ * Captures product pages exactly as an analysis does (address check, phone screen) and prints
  * what the analysis would receive about each: block counts and measured facts. No LLM call.
  *
  * Usage (in Docker):
