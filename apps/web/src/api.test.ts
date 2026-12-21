@@ -8,7 +8,7 @@ const okResult = {
     title: "t",
     blockCount: 1,
     truncated: false,
-    sectionNames: {},
+    sections: [],
   },
   suggestions: [],
   rejected: [],

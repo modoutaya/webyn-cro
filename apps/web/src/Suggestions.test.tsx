@@ -1,9 +1,18 @@
 import type { AnalysisResult, AnalyzedSuggestion } from "@webyn-cro/shared";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Results, SuggestionCard } from "./Suggestions";
+import { Results, SuggestionCard, reorderExcerpt } from "./Suggestions";
 
 const INJECTED = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
+
+const SECTIONS = [
+  { id: "s1", name: "Produit", viewport: "mobile" },
+  { id: "s2", name: "Composition", viewport: "mobile" },
+  { id: "s3", name: "Top ventes", viewport: "mobile" },
+  { id: "s4", name: "Avis clients", viewport: "mobile" },
+  { id: "s5", name: "Produit", viewport: "desktop" },
+  { id: "s6", name: "Avis clients", viewport: "desktop" },
+] as const;
 
 const suggestion = (overrides: Partial<AnalyzedSuggestion> = {}): AnalyzedSuggestion => ({
   id: "sug-1",
@@ -26,7 +35,7 @@ const result = (suggestions: AnalyzedSuggestion[], verified = true): AnalysisRes
     title: "Sac à dos",
     blockCount: 120,
     truncated: false,
-    sectionNames: { s1: "Produit", s2: "Avis clients", s3: "Composition" },
+    sections: [...SECTIONS],
   },
   suggestions,
   rejected: [],
@@ -46,7 +55,8 @@ describe("SuggestionCard", () => {
   it("renders page and model texts as text, never as HTML", () => {
     const html = renderToStaticMarkup(
       <SuggestionCard
-        sectionNames={{ s1: INJECTED }}
+        rank={1}
+        sections={[{ id: "s1", name: INJECTED, viewport: "mobile" }]}
         suggestion={suggestion({
           element: { id: "e1", sectionId: "s1", label: INJECTED },
           problem: INJECTED,
@@ -61,20 +71,92 @@ describe("SuggestionCard", () => {
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
   });
 
-  it("names sections and says what to do for a reorder", () => {
+  it("shows the rank, the impact, the screen and the section", () => {
+    const html = renderToStaticMarkup(
+      <SuggestionCard rank={2} sections={[...SECTIONS]} suggestion={suggestion()} />,
+    );
+    expect(html).toContain('aria-label="Priorité 2"');
+    expect(html).toContain("Impact fort");
+    expect(html).toContain("Mobile");
+    expect(html).toContain("Produit");
+    expect(html).toContain("Avant");
+    expect(html).toContain("Ajouter au panier");
+    expect(html).toContain('aria-pressed="false"');
+  });
+
+  it("shows a reorder as the sections before and after the move, and says it", () => {
     const html = renderToStaticMarkup(
       <SuggestionCard
-        sectionNames={{ s1: "Produit", s2: "Avis clients", s3: "Composition" }}
+        rank={1}
+        sections={[...SECTIONS]}
         suggestion={suggestion({
-          action: { type: "reorder_sections", move: "s2", placeAfter: "s3" },
+          action: { type: "reorder_sections", move: "s4", placeAfter: "s2" },
         })}
       />,
     );
+    const items = [...html.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((match) => match[1]);
+    expect(items).toEqual([
+      "Composition",
+      "Top ventes",
+      "Avis clients",
+      "Composition",
+      "Avis clients",
+      "Top ventes",
+    ]);
     expect(html).toContain(
       "Déplacer la section « Avis clients » juste après la section « Composition »",
     );
-    expect(html).toContain("Impact fort");
-    expect(html).toContain("Sur mobile");
+  });
+  it("keeps both ends of a long reorder, with a gap in the middle", () => {
+    const sections = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+      id: `s${n}`,
+      name: `Section ${n}`,
+      viewport: "mobile" as const,
+    }));
+    const html = renderToStaticMarkup(
+      <SuggestionCard
+        rank={1}
+        sections={sections}
+        suggestion={suggestion({
+          action: { type: "reorder_sections", move: "s7", placeAfter: "s1" },
+        })}
+      />,
+    );
+    const items = [...html.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((match) => match[1]);
+    expect(items).toEqual([
+      ...["Section 1", "Section 2", "…", "Section 6", "Section 7"],
+      ...["Section 1", "Section 7", "…", "Section 5", "Section 6"],
+    ]);
+  });
+});
+
+describe("reorderExcerpt", () => {
+  it("moves a section up, after the anchor", () => {
+    expect(reorderExcerpt(SECTIONS, "s4", "s2")).toEqual({
+      before: ["s2", "s3", "s4"],
+      after: ["s2", "s4", "s3"],
+    });
+  });
+
+  it("moves a section down, after the anchor", () => {
+    expect(reorderExcerpt(SECTIONS, "s1", "s3")).toEqual({
+      before: ["s1", "s2", "s3"],
+      after: ["s2", "s3", "s1"],
+    });
+  });
+
+  it("keeps to the suggestion's screen size", () => {
+    expect(reorderExcerpt(SECTIONS, "s5", "s6")).toEqual({
+      before: ["s5", "s6"],
+      after: ["s6", "s5"],
+    });
+    expect(reorderExcerpt(SECTIONS, "s1", "s5")).toBeNull(); // the anchor is a desktop section
+  });
+
+  it("returns null for an unknown section or a section placed after itself", () => {
+    expect(reorderExcerpt(SECTIONS, "s9", "s1")).toBeNull();
+    expect(reorderExcerpt(SECTIONS, "s1", "s9")).toBeNull();
+    expect(reorderExcerpt(SECTIONS, "s1", "s1")).toBeNull();
   });
 });
 
@@ -86,6 +168,8 @@ describe("Results", () => {
     expect(html).toContain("Commencez par ces 3");
     expect(html).toContain("Ensuite");
     expect(html.match(/<article/g)).toHaveLength(4);
+    expect(html).toContain('aria-label="Priorité 4"');
+    expect(html).toContain("4 à impact fort");
   });
 
   it("warns when the suggestions could not be verified", () => {

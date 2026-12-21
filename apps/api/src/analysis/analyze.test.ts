@@ -174,7 +174,7 @@ describe("createAnalyzer", () => {
         title: "Bag",
         blockCount: 3,
         truncated: false,
-        sectionNames: { s1: "Bag" },
+        sections: [{ id: "s1", name: "Bag", viewport: "mobile" }],
       },
       suggestions: [],
       rejected: [{ id: "sug-9", reason: "howToMeasure: too long" }],
