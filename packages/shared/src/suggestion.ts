@@ -84,14 +84,3 @@ export const SuggestionDraft = z.object({
   impact: Level,
 });
 export type SuggestionDraft = z.infer<typeof SuggestionDraft>;
-
-/** Final suggestion, after verification and prioritization. */
-export const Suggestion = SuggestionDraft.extend({
-  /** Set by the verifier agent. */
-  confidence: Level,
-  /** Computed by code, never by the LLM. */
-  effort: z.enum(["low", "medium"]),
-  priorityScore: z.number(),
-  rank: z.number().int().positive(),
-});
-export type Suggestion = z.infer<typeof Suggestion>;

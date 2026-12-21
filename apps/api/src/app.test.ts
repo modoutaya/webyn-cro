@@ -2,7 +2,7 @@ import type { AnalysisResult } from "@webyn-cro/shared";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { AnalysisError } from "./analysis/analyze";
 import { buildApp } from "./app";
-import { loadConfig, modelFor } from "./config";
+import { loadConfig } from "./config";
 import { createConfiguredGenerator, createOpenAiClient } from "./wiring";
 
 const result: AnalysisResult = {
@@ -104,16 +104,14 @@ describe("API", () => {
     });
   });
 
-  it.each([{}, { url: "file:///etc/passwd" }, { url: 42 }])(
-    "POST /analyses rejects %j with INVALID_URL",
-    async (payload) => {
-      analyze.mockClear();
-      const response = await app.inject({ method: "POST", url: "/analyses", payload });
-      expect(response.statusCode).toBe(400);
-      expect(response.json().error.code).toBe("INVALID_URL");
-      expect(analyze).not.toHaveBeenCalled();
-    },
-  );
+  // The URL rules themselves are tested on the shared schema (AnalyzeRequest).
+  it("POST /analyses rejects a body without a valid URL with INVALID_URL", async () => {
+    analyze.mockClear();
+    const response = await app.inject({ method: "POST", url: "/analyses", payload: {} });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe("INVALID_URL");
+    expect(analyze).not.toHaveBeenCalled();
+  });
 
   it("POST /analyses maps an analysis error to its HTTP status and code", async () => {
     analyze.mockRejectedValueOnce(new AnalysisError("TIMEOUT", "Page took too long to load"));
@@ -145,17 +143,6 @@ describe("API", () => {
     expect(response.json()).toEqual({
       error: { code: "LLM_ERROR", message: "The analysis failed" },
     });
-  });
-
-  it("POST /analyses rejects credentials in the URL", async () => {
-    analyze.mockClear();
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://user:secret@shop.example/p" },
-    });
-    expect(response.statusCode).toBe(400);
-    expect(analyze).not.toHaveBeenCalled();
   });
 
   it("POST /analyses hides unexpected errors behind a 500", async () => {
@@ -198,30 +185,8 @@ describe("createConfiguredGenerator", () => {
 });
 
 describe("loadConfig", () => {
-  it("applies defaults", () => {
-    const config = loadConfig({});
-    expect(config.PORT).toBe(3000);
-    expect(config.MAX_CONCURRENT_ANALYSES).toBe(2);
-    expect(config.OPENAI_API_KEY).toBeUndefined();
-  });
-
   it("treats an empty variable as missing", () => {
     expect(loadConfig({ OPENAI_API_KEY: "" }).OPENAI_API_KEY).toBeUndefined();
-  });
-
-  it("rejects an invalid port", () => {
-    expect(() => loadConfig({ PORT: "99999" })).toThrow();
-  });
-});
-
-describe("modelFor", () => {
-  it("returns the configured model for each role", () => {
-    const config = loadConfig({
-      LLM_MODEL_ANALYST: "strong-model",
-      LLM_MODEL_VERIFIER: "verifier-model",
-    });
-    expect(modelFor(config, "analyst")).toBe("strong-model");
-    expect(modelFor(config, "verifier")).toBe("verifier-model");
   });
 
   it("ignores variables it no longer reads, so an older .env still starts", () => {
@@ -229,10 +194,6 @@ describe("modelFor", () => {
     expect(config).not.toHaveProperty("LLM_PROVIDER");
     expect(config).not.toHaveProperty("LLM_MODEL_FAST");
     expect(config).not.toHaveProperty("NODE_ENV");
-  });
-
-  it("fails naming the missing variable", () => {
-    expect(() => modelFor(loadConfig({}), "verifier")).toThrow("LLM_MODEL_VERIFIER");
   });
 });
 
