@@ -4,14 +4,14 @@ Give it the address of a product page from an online shop, and it tells the merc
 
 It only suggests things a merchant can do alone, without a developer: rewrite a text, change what a button says, or move a section up or down the page.
 
-Here is a real suggestion it made for Le Slip Français:
+Here is a real suggestion it made for Le Slip Français, in 2 of the 3 analyses described below:
 
 > **Button « La (r)évolution continue »** · medium impact
 >
 > The button says « On divise le prix par 2 » (“we halve the price”), but the page shows 75 € and 63 €. Shoppers may expect a 50 % discount that does not exist.
 >
 > **Before:** « La (r)évolution continue / On divise le prix par 2 »
-> **After:** « Comment nous rendons la fabrication française plus accessible »
+> **After:** « Comment avons-nous réduit le prix du Redoutable ? »
 
 This is a case study for a Senior AI Engineer role at Webyn.
 
@@ -89,7 +89,7 @@ This caught real mistakes along the way, for example a shoe size read as a price
 - The address check covers the requested page only: a redirect, a request made by the page, or a different DNS answer given to the browser could still reach an internal address. A real deployment needs a network filter on all browser traffic.
 - Only the phone screen is analysed: a problem that only shows on a computer screen is missed.
 - Cookie banners are not closed, so something “visible without scrolling” may be hidden behind one.
-- Any page is treated as a product page, and the buy button is found by its label (English and French only).
+- Any page is treated as a product page: nothing checks that it is one.
 - An analysis takes about a minute (63 to 80 seconds over 3 analyses of the same page), with no cache. Two can run at once by default; a third request is turned away.
 
 ## What I would do next
@@ -112,6 +112,6 @@ The brief is sized for about four hours, so I kept what it asks for and left the
 | `apps/api`        | API (Fastify), page capture (Playwright), analysis  |
 | `apps/web`        | Web app (React + Vite)                              |
 
-More detail, in French: [going to production for 1,000 merchants](docs/production.md), [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md).
+More detail, in French: [going to production](docs/production.md), [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md).
 
 To work without Docker (optional): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.
