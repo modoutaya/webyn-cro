@@ -2,7 +2,7 @@ import { SuggestionDraft, type AnalysisProgress } from "@webyn-cro/shared";
 import type { PageSnapshot } from "../capture/capture";
 import { LlmAnalysisOutput } from "./schema";
 
-export type LlmErrorCode = "LLM_REFUSED" | "LLM_INCOMPLETE" | "LLM_ERROR";
+type LlmErrorCode = "LLM_REFUSED" | "LLM_INCOMPLETE" | "LLM_ERROR";
 
 export class LlmError extends Error {
   constructor(

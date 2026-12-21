@@ -4,7 +4,7 @@ import type { ViewportFacts } from "../capture/facts";
 import type { PageBlock } from "../capture/page-model";
 
 /**
- * Prompt of the analyst (phase 4): it gets the page outline and the measured facts, and reads the
+ * Prompt of the analyst: it gets the page outline and the measured facts, and reads the
  * content it needs with read-only tools (tools.ts). Instructions are in English; the
  * merchant-facing fields are requested in French.
  */

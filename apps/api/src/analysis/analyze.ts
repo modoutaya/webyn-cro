@@ -37,7 +37,7 @@ export class AnalysisError extends Error {
   }
 }
 
-export type AnalyzeDeps = {
+type AnalyzeDeps = {
   capture: (url: string) => Promise<PageSnapshot>;
   generate: GenerateSuggestions;
   verify: Verify;

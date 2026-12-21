@@ -1,12 +1,12 @@
 # Faits mesurés
 
 Les faits sont ce que le code établit exactement sur la page rendue, pour que le modèle les
-interprète au lieu de les deviner (principe 2 de `architecture.md`). Ils sont mesurés à chaque
+interprète au lieu de les deviner. Ils sont mesurés à chaque
 taille d'écran, la page remise tout en haut, par `apps/api/src/capture/facts.ts`, puis donnés au
 modèle dans une section « Measured facts », avant le contenu de la page, avec la consigne de ne
 jamais les contredire.
 
-## Les faits (étape 3a)
+## Les faits
 
 | Fait | Ce que le code mesure |
 | --- | --- |
@@ -70,7 +70,7 @@ ordinateur (1280×720) :
 ## Limites connues
 
 - **Popups et bannières cookies** : un élément peut être « visible sans défiler » mais caché sous
-  une bannière. Traité avec les bannières cookies (étape 2b-5).
+  une bannière : les bannières ne sont pas fermées.
 - **Libellés d'achat** : une liste de mots en anglais et en français. Un bouton « Ajouter à ma
   liste d'envies » placé au-dessus du bouton d'achat serait pris à sa place.
 - **Visibilité** : même règle que le PageModel (`docs/page-model.md`), y compris les parents qui
@@ -80,7 +80,7 @@ ordinateur (1280×720) :
 - **Prix converti** : le secours prend le texte « prix seul » le plus haut. Un total de panier
   affiché plus haut que le prix (« 12,00 € » dans l'en-tête) serait pris à sa place, mais
   seulement si aucun texte ne montre un montant des données.
-- **Pas encore mesuré** : nombre de boutons d'appel à l'action, avis, livraison, retours (étape 3b).
+- **Non mesuré** : nombre de boutons d'appel à l'action, avis, livraison, retours.
 
 ## Vérifier sur de vraies pages
 

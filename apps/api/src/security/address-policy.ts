@@ -49,7 +49,7 @@ export function isPublicAddress(address: string): boolean {
 }
 
 /** Ports a product page may legitimately use. Other ports are a port-scanning vector. */
-export const ALLOWED_PORTS: ReadonlySet<number> = new Set([80, 443]);
+const ALLOWED_PORTS: ReadonlySet<number> = new Set([80, 443]);
 
 export type DestinationCheck = { allowed: true } | { allowed: false; reason: string };
 

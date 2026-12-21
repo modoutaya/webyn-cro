@@ -11,7 +11,7 @@ import { LlmAnalysisOutput } from "./schema";
 import { TOOLS, describeToolCall, runTool } from "./tools";
 
 /**
- * The analyst agent (phase 4): a loop written by hand. The model gets the page outline and the
+ * The analyst agent: a loop written by hand. The model gets the page outline and the
  * facts, asks for tools to read the page, gets their results, and answers with the suggestions
  * once it asks for no more tools. Bounded: at the limit, it must answer with what it read.
  */
@@ -24,7 +24,7 @@ export type AgentLimits = {
   maxDurationMs: number;
 };
 
-export const AGENT_LIMITS: AgentLimits = { maxTurns: 6, maxToolCalls: 20, maxDurationMs: 60_000 };
+const AGENT_LIMITS: AgentLimits = { maxTurns: 6, maxToolCalls: 20, maxDurationMs: 60_000 };
 
 export type AgentInput =
   | { role: "system" | "user"; content: string }

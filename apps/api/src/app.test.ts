@@ -201,7 +201,7 @@ describe("loadConfig", () => {
   it("applies defaults", () => {
     const config = loadConfig({});
     expect(config.PORT).toBe(3000);
-    expect(config.LLM_PROVIDER).toBe("openai");
+    expect(config.MAX_CONCURRENT_ANALYSES).toBe(2);
     expect(config.OPENAI_API_KEY).toBeUndefined();
   });
 
@@ -219,11 +219,16 @@ describe("modelFor", () => {
     const config = loadConfig({
       LLM_MODEL_ANALYST: "strong-model",
       LLM_MODEL_VERIFIER: "verifier-model",
-      LLM_MODEL_FAST: "fast-model",
     });
     expect(modelFor(config, "analyst")).toBe("strong-model");
     expect(modelFor(config, "verifier")).toBe("verifier-model");
-    expect(modelFor(config, "fast")).toBe("fast-model");
+  });
+
+  it("ignores variables it no longer reads, so an older .env still starts", () => {
+    const config = loadConfig({ LLM_PROVIDER: "openai", LLM_MODEL_FAST: "x", NODE_ENV: "dev" });
+    expect(config).not.toHaveProperty("LLM_PROVIDER");
+    expect(config).not.toHaveProperty("LLM_MODEL_FAST");
+    expect(config).not.toHaveProperty("NODE_ENV");
   });
 
   it("fails naming the missing variable", () => {

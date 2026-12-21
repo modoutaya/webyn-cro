@@ -27,9 +27,6 @@ Le modèle peut analyser une capture d'écran, mais elle ne suffit pas, et le HT
 - **Le marchand ne peut que réécrire un texte, modifier un bouton ou réordonner des sections.**
   Le PageModel découpe la page exactement en ces termes.
 
-La capture d'écran (étape 5 de la phase 2b) complète le PageModel : elle montre ce que le texte ne
-dit pas, comme la mise en page, les couleurs et les images.
-
 ## À quoi ça ressemble
 
 Extrait réel, Le Slip Français en mobile, tel que le modèle le reçoit. Les lignes `…` remplacent
@@ -235,7 +232,7 @@ Aucune limite ne fait échouer une analyse, mais chacune peut dégrader une sugg
   comme un seul mot (« Shop MenShop Women »). Cas rare, gardé tel quel pour ne pas compliquer le
   code.
 - **Les fenêtres qui couvrent la page** (bannière de cookies, choix du pays) sont capturées comme
-  une section. Leur fermeture est prévue à l'étape 5 de la phase 2b.
+  une section : elles ne sont pas fermées.
 - **L'en-tête de Cabaïa** produisait 34 blocs. En partie expliqué : la fenêtre de recherche
   fermée y était lue (20 textes), corrigé. Nombre de blocs restant à recompter.
 

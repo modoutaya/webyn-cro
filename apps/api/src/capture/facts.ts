@@ -52,7 +52,7 @@ export type ViewportFacts = {
   buyButton: BuyButtonFact | null;
 };
 
-export const MAX_LABEL = 80;
+const MAX_LABEL = 80;
 
 /**
  * Runs inside the browser (serialized by Playwright): it can only use the DOM and its argument,

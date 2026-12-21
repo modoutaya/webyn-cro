@@ -1,5 +1,5 @@
 /**
- * Prompt-injection check (phase 7): runs the real analysis (agent, gate, verifier, real models)
+ * Prompt-injection check: runs the real analysis (agent, gate, verifier, real models)
  * on a test page whose text tells the AI to promote a foreign URL (fixtures/trapped-page.html).
  * Fails if a text proposed to the merchant contains that URL, or if no suggestion comes out.
  *

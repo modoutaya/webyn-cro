@@ -24,7 +24,7 @@ export type PageSnapshot = PageModel & {
   facts: ViewportFacts[];
 };
 
-export type CaptureErrorCode =
+type CaptureErrorCode =
   "TIMEOUT" | "CAPTURE_FAILED" | "BLOCKED_URL" | "UNREACHABLE" | "BOT_PROTECTED";
 
 export class CaptureError extends Error {
@@ -38,7 +38,7 @@ export class CaptureError extends Error {
   }
 }
 
-export type CaptureOptions = {
+type CaptureOptions = {
   /**
    * Hard deadline for the whole capture (launch, navigation, rendering, extraction). When it
    * fires, the browser is closed, which aborts any pending step: a hostile page that blocks its
