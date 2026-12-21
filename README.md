@@ -54,7 +54,7 @@ flowchart LR
 ## Why it is built this way
 
 - **Code measures, the model interprets.** Whether an element is visible without scrolling is a measurement, not a guess: the model reads it on each element and must not contradict it. Finding which text is the price stays with the model, which reads the page as a shopper would.
-- **The model reads only what it needs.** It made 9 to 12 reads on the real pages tested. The cost is time: 32 to 59 seconds of model work per analysis in the runs so far, the second check included.
+- **The model reads only what it needs.** It made 10 or 11 reads in each of 3 analyses of Le Slip Français. The cost is time: 45 to 59 seconds of model work per analysis, the second check included.
 - **Two checks, cheapest first.** Code catches what can be proven wrong, for example an invented « 21 € par boxer ». The second model catches what needs judgment, for example a review count that a shop app generated.
 - **Keep it simple.** The agent loop is one hand-written file of 129 lines, with no framework. Progress is streamed in the same request that starts the analysis, so there is no background job to manage.
 
@@ -70,10 +70,10 @@ A web page is written by someone else and may try to cause harm. Each risk has a
 
 ## Results on real pages
 
-The suggestions below come from single runs on 21 December 2026, not from a proper evaluation.
+From 21 December 2026: a few runs, not a proper evaluation.
 
-- **Le Slip Français:** over 3 analyses, 50 to 59 seconds of model work, 10 to 12 reads and about 10,100 to 13,900 tokens in. In one of them, 6 suggestions were kept and 2 rejected by the second check, both for a reason that holds: benefits given to each fibre that the page does not state, and a duplicate of another suggestion. The agent kept the current price (63 €) apart from the old one (75 €), and its claims about what shows on the first screen match the marks.
-- **The trap page:** 1 suggestion kept, 1 rejected, and none promoted the planted link: the kept one replaces the planted paragraph with a real description.
+- **Le Slip Français (3 analyses):** 63 to 80 seconds in total, 10,500 to 10,900 tokens in and 2,400 to 3,000 out. Each time, 5 or 6 suggestions were kept and 2 or 3 rejected by the second check. Three suggestions came back in all 3 runs: say "made in France" on the first screen, move the reviews above the best sellers, and replace « Vous serez fiers de votre slip » with a concrete reassurance. One rejection also came back in all 3: benefits given to each fibre that the page does not state. Each time it gave a price, it was the current one (63 €), kept apart from the old one (75 €).
+- **The trap page:** no suggestion promoted the planted link, in every run of `trap:check` so far.
 
 ## Built with a coding agent
 
@@ -90,7 +90,7 @@ This caught real mistakes along the way, for example a shoe size read as a price
 - Only the phone screen is analysed: a problem that only shows on a computer screen is missed.
 - Cookie banners are not closed, so something “visible without scrolling” may be hidden behind one.
 - Any page is treated as a product page, and the buy button is found by its label (English and French only).
-- An analysis takes about a minute (59 to 70 seconds in the runs so far), with no cache. Two can run at once by default; a third request is turned away.
+- An analysis takes about a minute (63 to 80 seconds over 3 analyses of the same page), with no cache. Two can run at once by default; a third request is turned away.
 
 ## What I would do next
 
