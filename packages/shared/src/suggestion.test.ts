@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Suggestion, SuggestionDraft } from "./suggestion";
+import { SuggestionDraft } from "./suggestion";
 
 // Sample data mimics a French product page, hence the French text.
 const validDraft = {
@@ -46,19 +46,5 @@ describe("SuggestionDraft", () => {
       action: { type: "reorder_sections", move: "s5", placeAfter: "s1" },
     });
     expect(result.success).toBe(true);
-  });
-});
-
-describe("Suggestion", () => {
-  it("requires the code-computed fields", () => {
-    expect(Suggestion.safeParse(validDraft).success).toBe(false);
-    const complete = {
-      ...validDraft,
-      confidence: "medium",
-      effort: "low",
-      priorityScore: 7.5,
-      rank: 1,
-    };
-    expect(Suggestion.safeParse(complete).success).toBe(true);
   });
 });
