@@ -1,12 +1,11 @@
-import type { Viewport } from "@webyn-cro/shared";
 import type { Page } from "playwright";
 import { defineNameHelper } from "./page-model";
 
 /**
  * Measured facts: what code can establish exactly about a rendered page, so that the model
- * interprets them instead of guessing them. Read at each screen size, page scrolled to the top.
+ * interprets them instead of guessing them. Read on the phone screen, page scrolled to the top.
  *
- * Rules, checked on the 3 target pages (mobile 375x812 and desktop 1280x720):
+ * Rules, checked on the 3 target pages:
  * - Price: the amounts come from the page's JSON-LD Product data (100, 46800, 90), all of them
  *   (one can be wrong: on Le Slip Français, a price in cents). The price on screen is the highest visible text
  *   that holds one of these amounts and at most a currency: the currency follows the visitor's
@@ -35,12 +34,9 @@ export type BuyButtonFact = {
   label: string;
   disabled: boolean;
   aboveFold: boolean;
-  /** WCAG contrast ratio of its text on its background (e.g. 4.5); null when not measurable. */
-  contrast: number | null;
 };
 
-export type ViewportFacts = {
-  viewport: Viewport;
+export type PageFacts = {
   /**
    * Visible area in CSS pixels (window.innerWidth/innerHeight). On a phone, a page without
    * <meta name="viewport"> is laid out 980 px wide and zoomed out: the area grows with it.
@@ -58,7 +54,7 @@ const MAX_LABEL = 80;
  * Runs inside the browser (serialized by Playwright): it can only use the DOM and its argument,
  * no imports and no outer variables.
  */
-function readFacts(maxLabel: number): Omit<ViewportFacts, "viewport"> {
+function readFacts(maxLabel: number): PageFacts {
   // Same visibility rule as the PageModel, copied: a function run in the browser cannot import
   // (reasons and measurements in page-model.ts).
   const clippedAway = (element: Element): boolean => {
@@ -208,63 +204,12 @@ function readFacts(maxLabel: number): Omit<ViewportFacts, "viewport"> {
       label: labelOf(button).slice(0, maxLabel),
       disabled: (button as HTMLButtonElement).disabled === true,
       aboveFold: aboveFold(button),
-      contrast: contrastOf(button),
     },
   };
-
-  /**
-   * WCAG contrast ratio of an element's text on what is behind it: its background, blended with
-   * its ancestors' while transparent (white at the end). Null over an image or a gradient, whose
-   * color under the text cannot be known.
-   */
-  function contrastOf(element: Element): number | null {
-    // The browser's own parser: computed colors can be rgb(), oklch(), color()…
-    const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    if (!context) return null;
-    const rgba = (color: string) => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = color;
-      context.fillRect(0, 0, 1, 1);
-      const [r = 0, g = 0, b = 0, a = 0] = context.getImageData(0, 0, 1, 1).data;
-      return { r, g, b, a: a / 255 };
-    };
-    const over = (top: ReturnType<typeof rgba>, bottom: ReturnType<typeof rgba>) => ({
-      r: top.r * top.a + bottom.r * (1 - top.a),
-      g: top.g * top.a + bottom.g * (1 - top.a),
-      b: top.b * top.a + bottom.b * (1 - top.a),
-      a: 1,
-    });
-
-    const layers: ReturnType<typeof rgba>[] = [];
-    for (let node: Element | null = element; node; node = node.parentElement) {
-      const style = getComputedStyle(node);
-      if (style.backgroundImage !== "none") return null;
-      const layer = rgba(style.backgroundColor);
-      if (layer.a > 0) layers.push(layer);
-      if (layer.a === 1) break;
-    }
-    const background = layers.reduceRight((below, layer) => over(layer, below), {
-      r: 255,
-      g: 255,
-      b: 255,
-      a: 1,
-    });
-    const text = over(rgba(getComputedStyle(element).color), background);
-
-    const luminance = ({ r, g, b }: { r: number; g: number; b: number }) => {
-      const [R = 0, G = 0, B = 0] = [r, g, b].map((value) => {
-        const c = value / 255;
-        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * R + 0.7152 * G + 0.0722 * B;
-    };
-    const [light, dark] = [luminance(text), luminance(background)].sort((x, y) => y - x);
-    return Math.round((((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)) * 100) / 100;
-  }
 }
 
-/** Reads the facts of a rendered page at its current screen size. Page must be at the top. */
-export async function measureFacts(page: Page, viewport: Viewport): Promise<ViewportFacts> {
+/** Reads the facts of a rendered page. Page must be at the top. */
+export async function measureFacts(page: Page): Promise<PageFacts> {
   await defineNameHelper(page);
-  return { viewport, ...(await page.evaluate(readFacts, MAX_LABEL)) };
+  return page.evaluate(readFacts, MAX_LABEL);
 }

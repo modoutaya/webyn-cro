@@ -6,7 +6,7 @@ It only suggests things a merchant can do alone, without a developer: rewrite a 
 
 Here is a real suggestion it made for Le Slip Français:
 
-> **Button « La (r)évolution continue »** · medium impact · on mobile
+> **Button « La (r)évolution continue »** · medium impact
 >
 > The button says « On divise le prix par 2 » (“we halve the price”), but the page shows 75 € and 63 €. Shoppers may expect a 50 % discount that does not exist.
 >
@@ -38,18 +38,18 @@ Other useful commands:
 
 ```mermaid
 flowchart LR
-  A[Page address] --> B[Open the page<br/>on mobile and desktop]
+  A[Page address] --> B[Open the page<br/>as on a phone]
   B --> C[Read the text<br/>and measure facts]
   C --> D[AI agent<br/>reads and suggests]
   D --> E[Two checks]
   E --> F[Top 10<br/>shown to the merchant]
 ```
 
-1. **Open the page.** A real browser loads it twice, as a phone and as a computer, and scrolls once so that content loaded on scroll shows up.
-2. **Read the text and measure facts.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code then measures what can be measured exactly: is the price visible without scrolling, which button is the buy button, is it easy to read.
+1. **Open the page.** A real browser loads it as a phone would, and scrolls once so that content loaded on scroll shows up. Most shoppers browse on a phone, so problems that only show on a computer screen are out of scope.
+2. **Read the text and measure facts.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code then measures what can be measured exactly: is the price visible without scrolling, which button is the buy button, and is it visible without scrolling. The merchant cannot change colours, so colours are not measured.
 3. **The agent reads and suggests.** The AI model first gets only the list of sections and the measured facts. It then opens the sections it needs, or searches for a word, before writing its suggestions. This is what makes it an agent: it decides what to read. It has firm limits: 6 rounds, 20 reads, 60 seconds.
 4. **Two checks.** First, code throws out anything provably wrong: a quote that is not on the page, a number that appears nowhere, a section that does not exist. Then a second model, which has not seen the first one's reasoning, rejects what the page does not support.
-5. **Show the result.** The suggestions are sorted by impact, mobile first, and shown as cards with the text before and after, and a button to copy the new text.
+5. **Show the result.** The suggestions are sorted by impact, then by position on the page, and shown as cards with the text before and after, and a button to copy the new text.
 
 ## Why it is built this way
 
@@ -85,6 +85,7 @@ This caught real mistakes along the way, for example a shoe size read as a price
 
 - The second check is sometimes too strict: it rejected changing « Envoyer » to « Ajouter au panier » because the page does not say the button adds to the cart.
 - Two runs on the same page give different suggestions, and there is no test set yet to measure how much.
+- Only the phone screen is analysed: a problem that only shows on a computer screen is missed.
 - Cookie banners are not closed, so something “visible without scrolling” may be hidden behind one.
 - Any page is treated as a product page, and the buy button is found by its label (English and French only).
 - An analysis takes about a minute, with no cache. Two can run at once by default; a third request is turned away.

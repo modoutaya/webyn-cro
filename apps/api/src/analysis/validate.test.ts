@@ -6,31 +6,19 @@ import { validateSuggestions } from "./validate";
 // The page and the suggestions come from the real analysis of Le Slip Français (21/12/2026),
 // simplified; hence the French text.
 const box = { x: 0, y: 0, width: 390, height: 30 };
-const section = (sectionId: string, viewport: "mobile" | "desktop"): PageSection => ({
-  sectionId,
-  viewport,
-  name: sectionId,
-  box,
-});
-const block = (elementId: string, sectionId: string, text: string, viewport = "mobile" as const) =>
-  ({ elementId, sectionId, viewport, role: "text", text, box }) satisfies PageBlock;
+const section = (sectionId: string): PageSection => ({ sectionId, name: sectionId, box });
+const block = (elementId: string, sectionId: string, text: string) =>
+  ({ elementId, sectionId, role: "text", text, box }) satisfies PageBlock;
 
 const BANNER =
   "GÂTEZ VOS PROCHES 🎅🏻 -5% supp. DÈS 2 | -10% supp. DÈS 3 | -15% supp. DÈS 4 | -20% supp. DÈS 5";
 const page = {
-  sections: [
-    section("s1", "mobile"),
-    section("s3", "mobile"),
-    section("s4", "mobile"),
-    section("s6", "mobile"),
-    section("s9", "desktop"),
-  ],
+  sections: [section("s1"), section("s3"), section("s4"), section("s6")],
   blocks: [
     block("e1", "s1", BANNER),
     block("e11", "s3", "Lot de 3 boxers en coton"),
     block("e13", "s3", "63,00 €"),
     block("e14", "s3", "75,00 €"),
-    { ...block("e200", "s9", "Lot de 3 boxers en coton"), viewport: "desktop" as const },
   ],
 };
 
@@ -55,17 +43,9 @@ const reasons = (candidates: SuggestionDraft[]) =>
   validateSuggestions(page, candidates).rejected.map((item) => item.reason);
 
 describe("validateSuggestions", () => {
-  it("keeps a valid suggestion and gives it its element's screen size", () => {
-    const desktop = rewrite({
-      id: "sug-2",
-      element: { id: "e200", sectionId: "s9", label: "Titre" },
-      evidence: [{ elementId: "e200", quote: "boxers en coton" }],
-    });
-    const { suggestions, rejected } = validateSuggestions(page, [rewrite(), desktop]);
-    expect(suggestions.map((s) => [s.id, s.viewport])).toEqual([
-      ["sug-1", "mobile"],
-      ["sug-2", "desktop"],
-    ]);
+  it("keeps a valid suggestion as it is", () => {
+    const { suggestions, rejected } = validateSuggestions(page, [rewrite()]);
+    expect(suggestions).toEqual([rewrite()]);
     expect(rejected).toEqual([]);
   });
 
@@ -122,7 +102,7 @@ describe("validateSuggestions", () => {
     expect(reasons([banner])).toEqual([]);
   });
 
-  it("checks that a reorder names two sections of the same screen size", () => {
+  it("checks that a reorder names two different sections of the page", () => {
     const reorder = (move: string, placeAfter: string) =>
       rewrite({
         id: `move-${move}-${placeAfter}`,
@@ -133,7 +113,6 @@ describe("validateSuggestions", () => {
     expect(reasons([reorder("s7", "s4")])).toEqual([
       "reorder names a section that is not in the page",
     ]);
-    expect(reasons([reorder("s6", "s9")])).toEqual(["reorder mixes two screen sizes"]);
     expect(reasons([reorder("s4", "s4")])).toEqual(["reorder places a section after itself"]);
   });
 

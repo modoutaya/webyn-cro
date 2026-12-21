@@ -6,12 +6,11 @@ import type { RejectedSuggestion } from "../llm/openai";
  * Validation gate: code checks on each suggestion of the model, against the page it was given.
  * A suggestion that fails a check is rejected with the reason; the others are kept, in order.
  *
- * 1. The element exists. Its screen size becomes the suggestion's (an ID names one element on
- *    one screen size).
+ * 1. The element exists.
  * 2. The section given is the element's section.
  * 3. Each quote is found as is in the text of the element it cites.
  * 4. For a text or button change, "before" is the element's exact text.
- * 5. For a reorder, both sections exist, on the same screen size, and differ.
+ * 5. For a reorder, both sections exist and differ.
  * 6. Every number in the proposed text comes from the current text or from a quote: seen on Le
  *    Slip Français, "63,00 € le lot · 21 € par boxer" where "21 €" is nowhere on the page.
  * 7. One suggestion per target (the element, or the moved section): the first one is kept, as
@@ -44,7 +43,7 @@ export function validateSuggestions(
       continue;
     }
     keptFor.set(target, id);
-    suggestions.push({ ...candidate, viewport: block.viewport });
+    suggestions.push(candidate);
   }
   return { suggestions, rejected };
 }
@@ -69,7 +68,6 @@ function reasonToReject(
     const moved = sections.get(action.move);
     const anchor = sections.get(action.placeAfter);
     if (!moved || !anchor) return "reorder names a section that is not in the page";
-    if (moved.viewport !== anchor.viewport) return "reorder mixes two screen sizes";
     if (action.move === action.placeAfter) return "reorder places a section after itself";
     return null;
   }

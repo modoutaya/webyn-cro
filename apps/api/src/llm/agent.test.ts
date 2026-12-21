@@ -14,13 +14,12 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Sac",
   truncated: false,
-  facts: [],
-  sections: [{ sectionId: "s1", viewport: "mobile", name: "Sac à dos", box: box(0) }],
+  facts: { screen: { width: 390, height: 664 }, price: null, buyButton: null },
+  sections: [{ sectionId: "s1", name: "Sac à dos", box: box(0) }],
   blocks: [
     {
       elementId: "e1",
       sectionId: "s1",
-      viewport: "mobile",
       role: "button",
       text: "Envoyer",
       box: box(0),

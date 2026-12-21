@@ -6,7 +6,7 @@ import {
   buildPageModel,
   extractPage,
   type PageModel,
-  type ViewportCapture,
+  type RawPage,
 } from "./page-model";
 
 /**
@@ -27,9 +27,9 @@ const extract = async (html: string): Promise<PageModel> => {
   if (!browser) throw new Error("Browser not available");
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await page.setContent(html);
-  const capture = await extractPage(page, "mobile");
+  const raw = await extractPage(page);
   await page.close();
-  return buildPageModel([capture]);
+  return buildPageModel(raw);
 };
 
 const texts = (model: PageModel) => model.blocks.map((block) => block.text);
@@ -310,53 +310,29 @@ describe.skipIf(!browser)("extractPage", () => {
 
 describe("buildPageModel", () => {
   const box = { x: 0, y: 0, width: 100, height: 20 };
-  const capture = (
-    viewport: ViewportCapture["viewport"],
-    sections: string[],
-    blocks: [section: number, text: string][],
-    truncated = false,
-  ): ViewportCapture => ({
-    viewport,
-    title: `Title ${viewport}`,
-    sections: sections.map((name) => ({ name, box })),
-    blocks: blocks.map(([section, text]) => ({ section, role: "text", text, box })),
-    truncated,
-  });
 
-  it("numbers blocks and sections across screen sizes, mobile first", () => {
-    const model = buildPageModel([
-      capture(
-        "mobile",
-        ["Produit", "Image seule", "Pied"],
-        [
-          [0, "Prix"],
-          [2, "CGV"],
-        ],
-      ),
-      capture(
-        "desktop",
-        ["Produit", "Avis"],
-        [
-          [0, "Prix"],
-          [1, "4.4 / 5"],
-        ],
-        true,
-      ),
-    ]);
-    expect(model.title).toBe("Title mobile");
+  it("numbers blocks e1… and sections s1… in page order, skipping sections without blocks", () => {
+    const raw: RawPage = {
+      title: "Produit",
+      sections: ["Produit", "Image seule", "Pied"].map((name) => ({ name, box })),
+      blocks: [
+        { section: 0, role: "text", text: "Prix", box },
+        { section: 0, role: "button", text: "Ajouter", box },
+        { section: 2, role: "text", text: "CGV", box },
+      ],
+      truncated: true,
+    };
+    const model = buildPageModel(raw);
+    expect(model.title).toBe("Produit");
     expect(model.truncated).toBe(true);
-    // The section without blocks ("Image seule") gets no ID; desktop IDs run on from mobile ones.
-    expect(model.sections.map((s) => [s.sectionId, s.viewport, s.name])).toEqual([
-      ["s1", "mobile", "Produit"],
-      ["s2", "mobile", "Pied"],
-      ["s3", "desktop", "Produit"],
-      ["s4", "desktop", "Avis"],
+    expect(model.sections.map((s) => [s.sectionId, s.name])).toEqual([
+      ["s1", "Produit"],
+      ["s2", "Pied"],
     ]);
-    expect(model.blocks.map((b) => [b.elementId, b.sectionId, b.viewport, b.text])).toEqual([
-      ["e1", "s1", "mobile", "Prix"],
-      ["e2", "s2", "mobile", "CGV"],
-      ["e3", "s3", "desktop", "Prix"],
-      ["e4", "s4", "desktop", "4.4 / 5"],
+    expect(model.blocks.map((b) => [b.elementId, b.sectionId, b.text])).toEqual([
+      ["e1", "s1", "Prix"],
+      ["e2", "s1", "Ajouter"],
+      ["e3", "s2", "CGV"],
     ]);
   });
 });

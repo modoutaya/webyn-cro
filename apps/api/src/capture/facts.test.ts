@@ -1,6 +1,6 @@
 import { chromium, type Browser } from "playwright";
 import { afterAll, describe, expect, it } from "vitest";
-import { measureFacts, type ViewportFacts } from "./facts";
+import { measureFacts, type PageFacts } from "./facts";
 
 /**
  * Browser-based tests (skipped without Chromium; see capture.test.ts). The fixtures reproduce
@@ -15,13 +15,13 @@ try {
 }
 afterAll(() => browser?.close());
 
-/** The screen of production mobile captures (Playwright's iPhone 13): 390x664. */
-const measure = async (body: string, head = ""): Promise<ViewportFacts> => {
+/** The screen of production captures (Playwright's iPhone 13): 390x664. */
+const measure = async (body: string, head = ""): Promise<PageFacts> => {
   if (!browser) throw new Error("Browser not available");
   const page = await browser.newPage({ viewport: { width: 390, height: 664 } });
   await page.setContent(`<!doctype html><html><head><meta charset="utf-8">${head}</head>
     <body style="margin:0">${body}</body></html>`);
-  const facts = await measureFacts(page, "mobile");
+  const facts = await measureFacts(page);
   await page.close();
   return facts;
 };
@@ -162,42 +162,5 @@ describe.skipIf(!browser)("measureFacts: buy button", () => {
     expect(
       (await measure(`<button>Menu</button><button>Voir les avis</button>`)).buyButton,
     ).toBeNull();
-  });
-});
-
-describe.skipIf(!browser)("measureFacts: contrast of the buy button", () => {
-  it("measures text on the button's own background", async () => {
-    // Cabaïa: white on blue rgb(0, 0, 200).
-    const facts = await measure(
-      `<button style="color:#fff;background:rgb(0,0,200)">AJOUTER — 90€</button>`,
-    );
-    expect(facts.buyButton?.contrast).toBe(11.45);
-  });
-
-  it("looks through a transparent button to its parent, and reads oklch colors", async () => {
-    // Allbirds: disabled button in oklch; here on a parent's background. In sRGB: text
-    // rgb(153, 161, 175) on rgb(229, 231, 235).
-    const facts = await measure(`
-      <div style="background:oklch(0.928 0.006 264.531)">
-        <button style="background:transparent;color:oklch(0.707 0.022 261.325)">Select A Size</button>
-      </div>`);
-    expect(facts.buyButton?.contrast).toBe(2.1);
-  });
-
-  it("blends a semi-transparent background with what is behind it", async () => {
-    // Half-transparent white on black gives grey rgb(128, 128, 128): white text on it reads 3.95,
-    // below the 4.5 that WCAG asks for normal text. Expected values computed outside the browser.
-    const facts = await measure(`
-      <div style="background:#000">
-        <button style="background:rgba(255,255,255,0.5);color:#fff">Add to cart</button>
-      </div>`);
-    expect(facts.buyButton?.contrast).toBe(3.95);
-  });
-
-  it("gives no contrast over a gradient", async () => {
-    const facts = await measure(
-      `<button style="color:#fff;background:linear-gradient(#000,#00f)">Ajouter</button>`,
-    );
-    expect(facts.buyButton).toMatchObject({ label: "Ajouter", contrast: null });
   });
 });

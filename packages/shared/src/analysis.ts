@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { SuggestionDraft, Viewport } from "./suggestion";
+import { SuggestionDraft } from "./suggestion";
 
 /**
  * Body of POST /analyses. Only http(s) URLs without credentials are accepted; the URL is
@@ -20,8 +20,8 @@ export const AnalyzeRequest = z.object({
 });
 export type AnalyzeRequest = z.infer<typeof AnalyzeRequest>;
 
-/** A suggestion as returned to the client, with the screen size of the element it targets. */
-export const AnalyzedSuggestion = SuggestionDraft.extend({ viewport: Viewport });
+/** A suggestion as returned to the client, once it has passed the checks. */
+export const AnalyzedSuggestion = SuggestionDraft;
 export type AnalyzedSuggestion = z.infer<typeof AnalyzedSuggestion>;
 
 /** Successful response of POST /analyses. */
@@ -32,11 +32,8 @@ export const AnalysisResult = z.object({
     title: z.string(),
     blockCount: z.number().int().nonnegative(),
     truncated: z.boolean(),
-    /**
-     * Sections that hold content, in page order within each screen size. Names are page text:
-     * render them as text.
-     */
-    sections: z.array(z.object({ id: z.string(), name: z.string(), viewport: Viewport })),
+    /** Sections that hold content, in page order. Names are page text: render them as text. */
+    sections: z.array(z.object({ id: z.string(), name: z.string() })),
   }),
   suggestions: z.array(AnalyzedSuggestion),
   /** Suggestions dropped by code checks after generation, with the reason. */

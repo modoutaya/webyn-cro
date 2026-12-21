@@ -16,7 +16,6 @@ const box = { x: 0, y: 0, width: 390, height: 30 };
 const block = (elementId: string, text: string, role: PageBlock["role"] = "text"): PageBlock => ({
   elementId,
   sectionId: "s3",
-  viewport: "mobile",
   role,
   text,
   box,
@@ -41,7 +40,6 @@ const suggestion = (id: string, elementId: string, before: string, after: string
     howToMeasure: "Mesure.",
     evidence: [{ elementId, quote: before }],
     impact: "medium",
-    viewport: "mobile",
   }) satisfies AnalyzedSuggestion;
 
 const shipping = {

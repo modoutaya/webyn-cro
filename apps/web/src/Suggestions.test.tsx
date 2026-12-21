@@ -6,12 +6,10 @@ import { Results, SuggestionCard, reorderExcerpt } from "./Suggestions";
 const INJECTED = '<img src=x onerror="alert(1)"><script>alert(2)</script>';
 
 const SECTIONS = [
-  { id: "s1", name: "Produit", viewport: "mobile" },
-  { id: "s2", name: "Composition", viewport: "mobile" },
-  { id: "s3", name: "Top ventes", viewport: "mobile" },
-  { id: "s4", name: "Avis clients", viewport: "mobile" },
-  { id: "s5", name: "Produit", viewport: "desktop" },
-  { id: "s6", name: "Avis clients", viewport: "desktop" },
+  { id: "s1", name: "Produit" },
+  { id: "s2", name: "Composition" },
+  { id: "s3", name: "Top ventes" },
+  { id: "s4", name: "Avis clients" },
 ] as const;
 
 const suggestion = (overrides: Partial<AnalyzedSuggestion> = {}): AnalyzedSuggestion => ({
@@ -24,7 +22,6 @@ const suggestion = (overrides: Partial<AnalyzedSuggestion> = {}): AnalyzedSugges
   howToMeasure: "Taux de clic sur le bouton.",
   evidence: [{ elementId: "e1", quote: "Envoyer" }],
   impact: "high",
-  viewport: "mobile",
   ...overrides,
 });
 
@@ -56,7 +53,7 @@ describe("SuggestionCard", () => {
     const html = renderToStaticMarkup(
       <SuggestionCard
         rank={1}
-        sections={[{ id: "s1", name: INJECTED, viewport: "mobile" }]}
+        sections={[{ id: "s1", name: INJECTED }]}
         suggestion={suggestion({
           element: { id: "e1", sectionId: "s1", label: INJECTED },
           problem: INJECTED,
@@ -71,13 +68,12 @@ describe("SuggestionCard", () => {
     expect(html).toContain("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
   });
 
-  it("shows the rank, the impact, the screen and the section", () => {
+  it("shows the rank, the impact and the section", () => {
     const html = renderToStaticMarkup(
       <SuggestionCard rank={2} sections={[...SECTIONS]} suggestion={suggestion()} />,
     );
     expect(html).toContain('aria-label="Priorité 2"');
     expect(html).toContain("Impact fort");
-    expect(html).toContain("Mobile");
     expect(html).toContain("Produit");
     expect(html).toContain("Avant");
     expect(html).toContain("Ajouter au panier");
@@ -112,7 +108,6 @@ describe("SuggestionCard", () => {
     const sections = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
       id: `s${n}`,
       name: `Section ${n}`,
-      viewport: "mobile" as const,
     }));
     const html = renderToStaticMarkup(
       <SuggestionCard
@@ -144,14 +139,6 @@ describe("reorderExcerpt", () => {
       before: ["s1", "s2", "s3"],
       after: ["s2", "s3", "s1"],
     });
-  });
-
-  it("keeps to the suggestion's screen size", () => {
-    expect(reorderExcerpt(SECTIONS, "s5", "s6")).toEqual({
-      before: ["s5", "s6"],
-      after: ["s6", "s5"],
-    });
-    expect(reorderExcerpt(SECTIONS, "s1", "s5")).toBeNull(); // the anchor is a desktop section
   });
 
   it("returns null for an unknown section or a section placed after itself", () => {
