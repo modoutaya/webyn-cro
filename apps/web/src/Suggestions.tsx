@@ -86,15 +86,7 @@ const style = {
     marginBottom: 6,
   },
   moved: { background: "#eef8f3", borderColor: "#b7e0cb", fontWeight: 600 },
-  footer: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-    flexWrap: "wrap",
-    borderTop: "1px solid #eee",
-    paddingTop: 10,
-  },
+  footer: { margin: 0, borderTop: "1px solid #eee", paddingTop: 10 },
   small: { fontSize: 13, color: "#666" },
 } satisfies Record<string, CSSProperties>;
 
@@ -169,13 +161,12 @@ export function SuggestionCard({
   rank: number;
   sections: readonly Section[];
 }) {
-  const [done, setDone] = useState(false);
   const { action, impact, viewport } = suggestion;
   const nameOf = (id: string) => sections.find((section) => section.id === id)?.name ?? id;
   const isReorder = action.type === "reorder_sections";
 
   return (
-    <article style={{ ...style.card, opacity: done ? 0.55 : 1 }}>
+    <article style={style.card}>
       <div style={style.rank} aria-label={`Priorité ${rank}`}>
         {rank}
       </div>
@@ -226,14 +217,9 @@ export function SuggestionCard({
         <p style={{ margin: "0 0 10px", lineHeight: 1.5 }}>
           <strong>Pourquoi :</strong> {suggestion.rationale}
         </p>
-        <div style={style.footer}>
-          <span style={style.small}>
-            <strong>À mesurer :</strong> {suggestion.howToMeasure}
-          </span>
-          <button type="button" aria-pressed={done} onClick={() => setDone(!done)}>
-            {done ? "Fait — annuler" : "Marquer comme fait"}
-          </button>
-        </div>
+        <p style={{ ...style.footer, ...style.small }}>
+          <strong>À mesurer :</strong> {suggestion.howToMeasure}
+        </p>
       </div>
     </article>
   );

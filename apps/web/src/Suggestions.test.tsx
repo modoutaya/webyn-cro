@@ -81,7 +81,8 @@ describe("SuggestionCard", () => {
     expect(html).toContain("Produit");
     expect(html).toContain("Avant");
     expect(html).toContain("Ajouter au panier");
-    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain("Taux de clic sur le bouton.");
+    expect(html).not.toContain("Marquer comme fait");
   });
 
   it("shows a reorder as the sections before and after the move, and says it", () => {
