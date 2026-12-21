@@ -10,7 +10,7 @@ const snapshot: PageSnapshot = {
   status: 200,
   title: "Bag",
   truncated: false,
-  facts: { screen: { width: 390, height: 664 }, price: null, buyButton: null },
+  screen: { width: 390, height: 664 },
   sections: [
     {
       sectionId: "s1",

@@ -298,6 +298,39 @@ describe.skipIf(!browser)("extractPage", () => {
     expect(title.length).toBe(MAX_TITLE);
   });
 
+  it("marks the blocks fully visible on the first screen, wherever they are in the page's order", async () => {
+    // A buy bar fixed to the bottom of the screen comes last in the HTML (Le Slip Français).
+    const model = await extract(`<body style="margin: 0">
+      <div><h1>Titre</h1><div style="height: 2000px"></div><p>Bas de page</p></div>
+      <div style="position: fixed; bottom: 0; left: 0; right: 0"><button>Ajouter au panier</button></div>
+    </body>`);
+    expect(model.screen).toEqual({ width: 390, height: 844 });
+    expect(model.blocks.map((block) => [block.text, block.firstScreen ?? false])).toEqual([
+      ["Titre", true],
+      ["Bas de page", false],
+      ["Ajouter au panier", true],
+    ]);
+  });
+
+  it("does not mark a block cut by the bottom of the first screen", async () => {
+    const model = await extract(`<body style="margin: 0">
+      <div style="height: 830px"></div><p style="margin: 0; line-height: 40px">Coupé</p>
+    </body>`);
+    expect(model.blocks.map((block) => [block.text, block.firstScreen ?? false])).toEqual([
+      ["Coupé", false],
+    ]);
+  });
+
+  it("marks a disabled button", async () => {
+    const model = await extract(
+      "<body><div><button disabled>Select a size</button><button>Voir le guide</button></div></body>",
+    );
+    expect(model.blocks.map((block) => [block.text, block.disabled ?? false])).toEqual([
+      ["Select a size", true],
+      ["Voir le guide", false],
+    ]);
+  });
+
   it(`stops at ${MAX_BLOCKS} blocks and reports truncation`, async () => {
     const items = Array.from({ length: MAX_BLOCKS + 5 }, (_, i) => `<p>Paragraph ${i}</p>`).join(
       "",
@@ -314,6 +347,7 @@ describe("buildPageModel", () => {
   it("numbers blocks e1… and sections s1… in page order, skipping sections without blocks", () => {
     const raw: RawPage = {
       title: "Produit",
+      screen: { width: 390, height: 664 },
       sections: ["Produit", "Image seule", "Pied"].map((name) => ({ name, box })),
       blocks: [
         { section: 0, role: "text", text: "Prix", box },

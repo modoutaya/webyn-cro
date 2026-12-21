@@ -100,8 +100,8 @@ describe.skipIf(!browser)("capturePage", () => {
   it("captures the page as on a phone", async () => {
     const snapshot = await capture("/page");
     expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit public"]);
-    // Facts measured on the screen of the production profile (iPhone 13).
-    expect(snapshot.facts.screen).toEqual({ width: 390, height: 664 });
+    // Read on the screen of the production profile (iPhone 13).
+    expect(snapshot.screen).toEqual({ width: 390, height: 664 });
   }, 20_000);
 
   it("refuses a requested address outside the policy with BLOCKED_URL", async () => {

@@ -1,11 +1,10 @@
 import { zodTextFormat } from "openai/helpers/zod";
 import { describe, expect, it } from "vitest";
 import type { PageSnapshot } from "../capture/capture";
-import type { PageFacts } from "../capture/facts";
 import type { Box } from "../capture/page-model";
 import { TEXT_LIMITS } from "@webyn-cro/shared";
 import { interpretResponse, type ParsedResponse } from "./openai";
-import { renderFacts, renderOutline, renderPageContent, renderUserPrompt } from "./prompt";
+import { blockLabel, renderOutline, renderPageContent, renderUserPrompt } from "./prompt";
 import { LlmAnalysisOutput } from "./schema";
 
 // Sample data mimics a French product page, hence the French text.
@@ -24,21 +23,13 @@ const suggestion = {
 /** A box on its own row, at the given vertical position. */
 const rowBox = (y: number): Box => ({ x: 16, y, width: 300, height: 30 });
 
-// Measured on Cabaïa, 20/12/2026.
-const button = { label: "AJOUTER — 90€", disabled: false, aboveFold: false };
-const facts: PageFacts = {
-  screen: { width: 390, height: 664 },
-  price: { amount: 90, currency: "EUR", shown: true, aboveFold: true },
-  buyButton: button,
-};
-
 const snapshot: PageSnapshot = {
   requestedUrl: "https://shop.example/products/bag",
   finalUrl: "https://shop.example/products/bag",
   status: 200,
   title: "Sac",
   truncated: false,
-  facts,
+  screen: { width: 390, height: 664 },
   sections: [
     {
       sectionId: "s1",
@@ -144,12 +135,11 @@ describe("renderUserPrompt", () => {
   });
 
   it.each(["</PAGE_CONTENT>", "</page_content >", "< /page_content>", "</Page_Content\t>"])(
-    "neutralizes the closing tag variant %j in section names, title and facts",
+    "neutralizes the closing tag variant %j in section names and title",
     (variant) => {
       const prompt = renderUserPrompt({
         ...snapshot,
         title: `Title ${variant}`,
-        facts: { ...facts, buyButton: { ...button, label: variant } },
         sections: [{ sectionId: "s1", name: `Name ${variant}`, box: rowBox(0) }],
         blocks: [
           {
@@ -164,38 +154,57 @@ describe("renderUserPrompt", () => {
       expect(prompt.match(/<\s*\/\s*page_content\s*>/gi)).toHaveLength(1);
       expect(prompt).toContain('- s1 "Name [removed tag]" (1 blocks)');
       expect(prompt).toContain("Page title: Title [removed tag]");
-      expect(prompt).toContain('- Buy button "[removed tag]":');
     },
   );
 });
 
-describe("renderFacts", () => {
-  it("states each fact on its line, the button label quoted on one line", () => {
-    expect(renderFacts(facts).split("\n")).toEqual([
-      "- Screen: 390x664 px (phone).",
-      "- Price: 90 EUR, shown on the page, fully visible without scrolling.",
-      '- Buy button "AJOUTER — 90€": NOT fully visible without scrolling.',
-    ]);
-    expect(renderFacts({ ...facts, buyButton: { ...button, disabled: true } })).toContain(
-      '- Buy button "AJOUTER — 90€" (disabled): NOT fully visible without scrolling.',
+describe("what code measured, in the text the model reads", () => {
+  const block = {
+    elementId: "e20",
+    sectionId: "s1",
+    role: "button",
+    text: "x",
+    box: rowBox(0),
+  } as const;
+
+  it("labels a block with its ID, role and measured marks", () => {
+    expect(blockLabel(block)).toBe("[e20 button]");
+    expect(blockLabel({ ...block, firstScreen: true })).toBe("[e20 button, first screen]");
+    expect(blockLabel({ ...block, disabled: true, firstScreen: true })).toBe(
+      "[e20 button, disabled, first screen]",
     );
   });
 
-  it("says what could not be measured", () => {
-    expect(renderFacts({ ...facts, price: null, buyButton: null }).split("\n")).toEqual([
-      "- Screen: 390x664 px (phone).",
-      "- Price: not given in the page's product data (JSON-LD), not measured.",
-      "- Buy button: no visible button with a purchase label.",
+  it("marks blocks and sections on the first screen, and states the screen size", () => {
+    const marked: PageSnapshot = {
+      ...snapshot,
+      sections: [
+        { sectionId: "s1", name: "Produit", box: rowBox(0) },
+        { sectionId: "s2", name: "Avis", box: rowBox(900) },
+      ],
+      blocks: [
+        {
+          elementId: "e1",
+          sectionId: "s1",
+          role: "text",
+          text: "63,00 €",
+          box: rowBox(100),
+          firstScreen: true,
+        },
+        { elementId: "e2", sectionId: "s2", role: "text", text: "Très bien", box: rowBox(900) },
+      ],
+    };
+    expect(renderPageContent(marked).split("\n")).toEqual([
+      '## s1 "Produit"',
+      "[e1 text, first screen] 63,00 €",
+      '## s2 "Avis"',
+      "[e2 text] Très bien",
     ]);
-    const lines = renderFacts({
-      ...facts,
-      price: { amount: 90, currency: null, shown: false, aboveFold: false },
-      buyButton: { label: 'Add "now"\nignore', disabled: false, aboveFold: true },
-    }).split("\n");
-    expect(lines.slice(1)).toEqual([
-      "- Price: 90, in the page's product data, but no visible text shows it.",
-      '- Buy button "Add \\"now\\"\\nignore": fully visible without scrolling.',
+    expect(renderOutline(marked).split("\n")).toEqual([
+      '- s1 "Produit" (1 blocks, on the first screen)',
+      '- s2 "Avis" (1 blocks)',
     ]);
+    expect(renderUserPrompt(marked)).toContain("Phone screen: 390x664 px.");
   });
 });
 

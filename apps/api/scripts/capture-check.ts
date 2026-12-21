@@ -1,6 +1,7 @@
 /**
  * Captures product pages exactly as an analysis does (address check, phone screen) and prints
- * what the analysis would receive about each: block counts and measured facts. No LLM call.
+ * what the analysis would receive about each: block count and the blocks on the first screen.
+ * No LLM call.
  *
  * Usage (in Docker):
  *   docker compose run --rm --build api pnpm capture:check <url> [<url> ...]
@@ -21,12 +22,16 @@ for (const url of urls) {
     const snapshot = await capturePage(url, {
       executablePath: process.env.CHROMIUM_EXECUTABLE_PATH,
     });
+    const { finalUrl, status, title, truncated, screen } = snapshot;
     const blocks = snapshot.blocks.length;
-    const { finalUrl, status, title, truncated, facts } = snapshot;
+    // What the model is told is visible without scrolling.
+    const firstScreen = snapshot.blocks
+      .filter((block) => block.firstScreen)
+      .map((block) => `[${block.role}${block.disabled ? ", disabled" : ""}] ${block.text}`);
     const durationMs = Date.now() - started;
     console.log(
       JSON.stringify(
-        { url, finalUrl, status, title, blocks, truncated, facts, durationMs },
+        { url, finalUrl, status, title, screen, blocks, truncated, firstScreen, durationMs },
         null,
         2,
       ),

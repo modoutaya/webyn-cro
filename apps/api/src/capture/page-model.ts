@@ -29,6 +29,10 @@ export type PageBlock = {
   role: ElementRole;
   text: string;
   box: Box;
+  /** Fully visible on the first screen, page at the top. */
+  firstScreen?: true;
+  /** A button that cannot be clicked yet, e.g. "Select a size". */
+  disabled?: true;
 };
 
 export type PageSection = {
@@ -41,6 +45,8 @@ export type PageSection = {
 /** The page as read on a phone: blocks e1…, in sections s1…, in page order. */
 export type PageModel = {
   title: string;
+  /** The phone screen the page was read on, in CSS pixels. */
+  screen: { width: number; height: number };
   sections: PageSection[];
   blocks: PageBlock[];
   /** True when the page had more blocks than MAX_BLOCKS. */
@@ -53,10 +59,11 @@ export const MAX_TITLE = 200;
 const MAX_SECTION_NAME = 80;
 
 type Limits = { maxBlocks: number; maxText: number; maxTitle: number; maxName: number };
-type RawBlock = { section: number; role: ElementRole; text: string; box: Box };
+type RawBlock = { section: number; role: ElementRole; text: string; box: Box; disabled?: true };
 /** The page as read in the browser, before IDs are given. */
 export type RawPage = {
   title: string;
+  screen: { width: number; height: number };
   sections: { name: string; box: Box }[];
   blocks: RawBlock[];
   truncated: boolean;
@@ -288,16 +295,21 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
     if (link && normalize(link.textContent ?? "") === text) return "link";
     return "text";
   };
-  const blocks = kept.map(({ element, text, section }) => ({
-    section,
-    role: roleOf(element, text),
-    text: text.slice(0, maxText),
-    box: toBox(element),
-  }));
+  const blocks = kept.map(({ element, text, section }) => {
+    const button = element.closest(BUTTON) as HTMLButtonElement | null;
+    return {
+      section,
+      role: roleOf(element, text),
+      text: text.slice(0, maxText),
+      box: toBox(element),
+      ...(button?.disabled === true ? { disabled: true as const } : {}),
+    };
+  });
 
   // Normalized and bounded: a page must not inject lines or an oversized title into the prompt.
   return {
     title: normalize(document.title).slice(0, maxTitle),
+    screen: { width: window.innerWidth, height: window.innerHeight },
     sections,
     blocks,
     truncated: entries.length > maxBlocks,
@@ -309,7 +321,7 @@ function readRenderedPage({ maxBlocks, maxText, maxTitle, maxName }: Limits): Ra
  * serialized and run in the browser then fail, as the helper does not exist there: define a no-op.
  * A string is not transformed, so this line is safe whatever the transpiler.
  */
-export const defineNameHelper = (page: Page) => page.evaluate("globalThis.__name ??= (fn) => fn");
+const defineNameHelper = (page: Page) => page.evaluate("globalThis.__name ??= (fn) => fn");
 
 const SCROLL_MAX_STEPS = 40;
 
@@ -366,8 +378,20 @@ export function buildPageModel(raw: RawPage): PageModel {
       const { name, box } = raw.sections[block.section] as RawPage["sections"][number];
       sections.push({ sectionId, name, box });
     }
-    const { role, text, box } = block;
-    blocks.push({ elementId: `e${blocks.length + 1}`, sectionId, role, text, box });
+    const { role, text, box, disabled } = block;
+    // Boxes are measured page at the top: an element fixed to the screen (a buy bar) has its
+    // position on the first screen, wherever it is in the page's order.
+    const firstScreen = box.y >= 0 && box.y + box.height <= raw.screen.height;
+    blocks.push({
+      elementId: `e${blocks.length + 1}`,
+      sectionId,
+      role,
+      text,
+      box,
+      ...(firstScreen ? { firstScreen: true as const } : {}),
+      ...(disabled ? { disabled } : {}),
+    });
   }
-  return { title: raw.title, sections, blocks, truncated: raw.truncated };
+  const { title, screen, truncated } = raw;
+  return { title, screen, sections, blocks, truncated };
 }

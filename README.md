@@ -39,21 +39,21 @@ Other useful commands:
 ```mermaid
 flowchart LR
   A[Page address] --> B[Open the page<br/>as on a phone]
-  B --> C[Read the text<br/>and measure facts]
+  B --> C[Read the text<br/>and mark what is visible]
   C --> D[AI agent<br/>reads and suggests]
   D --> E[Two checks]
   E --> F[Top 10<br/>shown to the merchant]
 ```
 
 1. **Open the page.** A real browser loads it as a phone would, and scrolls once so that content loaded on scroll shows up. Most shoppers browse on a phone, so problems that only show on a computer screen are out of scope.
-2. **Read the text and measure facts.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code then measures what can be measured exactly: is the price visible without scrolling, which button is the buy button, and is it visible without scrolling. The merchant cannot change colours, so colours are not measured.
-3. **The agent reads and suggests.** The AI model first gets only the list of sections and the measured facts. It then opens the sections it needs, or searches for a word, before writing its suggestions. This is what makes it an agent: it decides what to read. It has firm limits: 6 rounds, 20 reads, 60 seconds.
+2. **Read the text and mark what is visible.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code marks each element that is fully visible without scrolling, and each button that cannot be clicked yet. Elements fixed to the screen, like a buy bar, count where they appear on screen.
+3. **The agent reads and suggests.** The AI model first gets only the list of sections, with those that show on the first screen. It then opens the sections it needs, or searches for a word, before writing its suggestions. This is what makes it an agent: it decides what to read. It has firm limits: 6 rounds, 20 reads, 60 seconds.
 4. **Two checks.** First, code throws out anything provably wrong: a quote that is not on the page, a number that appears nowhere, a section that does not exist. Then a second model, which has not seen the first one's reasoning, rejects what the page does not support.
 5. **Show the result.** The suggestions are sorted by impact, then by position on the page, and shown as cards with the text before and after, and a button to copy the new text.
 
 ## Why it is built this way
 
-- **Code measures, the model interprets.** Whether the price is visible is a measurement, not a guess. The model is told these facts and must not contradict them.
+- **Code measures, the model interprets.** Whether an element is visible without scrolling is a measurement, not a guess: the model reads it on each element and must not contradict it. Finding which text is the price stays with the model, which reads the page as a shopper would.
 - **The model reads only what it needs.** It made 9 or 10 reads on the real pages tested. The cost is time: 32 to 50 seconds of model work per analysis in the runs so far, the second check included.
 - **Two checks, cheapest first.** Code catches what can be proven wrong, for example an invented « 21 € par boxer ». The second model catches what needs judgment, for example a review count that a shop app generated.
 - **Keep it simple.** The agent loop is one hand-written file of 129 lines, with no framework. Progress is streamed in the same request that starts the analysis, so there is no background job to manage.
@@ -110,6 +110,6 @@ The brief is sized for about four hours, so I kept what it asks for and left the
 | `apps/api`        | API (Fastify), page capture (Playwright), analysis  |
 | `apps/web`        | Web app (React + Vite)                              |
 
-More detail, in French: [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md), [measured facts](docs/facts.md).
+More detail, in French: [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md).
 
 To work without Docker (optional): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.
