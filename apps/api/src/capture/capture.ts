@@ -1,17 +1,13 @@
+import { lookup } from "node:dns/promises";
 import { chromium, devices, errors, type Browser } from "playwright";
-import {
-  startEgressProxy,
-  type EgressEvent,
-  type EgressProxy,
-  type EgressProxyOptions,
-  unbracket,
-} from "../security/egress-proxy";
+import { checkDestination, type DestinationCheck } from "../security/address-policy";
 import { measureFacts, type PageFacts } from "./facts";
 import { buildPageModel, extractPage, scrollThroughPage, type PageModel } from "./page-model";
 
 /**
- * Page capture: renders the page as on a phone, behind the egress proxy, classifies failures, and
- * reduces the rendered page to a PageModel (page-model.ts) and measured facts (facts.ts).
+ * Page capture: checks that the requested address is public, renders the page as on a phone,
+ * classifies failures, and reduces the rendered page to a PageModel (page-model.ts) and measured
+ * facts (facts.ts).
  */
 
 export type PageSnapshot = PageModel & {
@@ -47,22 +43,12 @@ type CaptureOptions = {
   settleTimeoutMs?: number;
   /** Test-only override of the Chromium binary. */
   executablePath?: string | undefined;
-  /** Destination policy and DNS of the egress proxy. Tests inject a policy for local servers. */
-  egress?: EgressProxyOptions;
+  /** DNS and policy of the address check. Tests inject a policy for local servers. */
+  destination?: {
+    resolve?: (host: string) => Promise<string[]>;
+    check?: (port: number, addresses: readonly string[]) => DestinationCheck;
+  };
 };
-
-/**
- * All traffic goes through the egress proxy. Chromium bypasses proxies for loopback addresses
- * by default: `<-loopback>` removes that exception. WebRTC could otherwise send UDP outside the
- * proxy.
- */
-const BROWSER_ARGS = [
-  "--proxy-bypass-list=<-loopback>",
-  // Two spellings of the same WebRTC setting (tested): chrome-headless-shell, Playwright's default,
-  // honors only the first one; the full Chromium binary honors only the second one.
-  "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-  "--webrtc-ip-handling-policy=disable_non_proxied_udp",
-];
 
 /** Signs of a bot-protection challenge page instead of the product page. */
 const BOT_HINTS = [
@@ -74,29 +60,32 @@ const BOT_HINTS = [
   /attention required/i,
 ];
 
-/** "host:port" key of a URL, with the default port made explicit and IPv6 brackets removed. */
-export function destinationKey(url: string): string {
-  const parsed = new URL(url);
-  const host = unbracket(parsed.hostname);
-  const port = parsed.port || (parsed.protocol === "https:" ? "443" : "80");
-  return `${host}:${port}`;
-}
-
 /**
- * Error code for a failed navigation, based on what the egress proxy saw. Only destinations of
- * main-frame navigations that FAILED count (host AND port): a failed subresource, even on the same
- * host, does not fail a page that loaded.
+ * Refuses an address that is not public, or not on a web port, before the browser opens it: the
+ * URL comes from an untrusted user (SSRF). Only the requested address is checked, not redirects,
+ * nor the page's own requests, nor a second DNS answer to the browser (README, known limits).
  */
-export function classifyEgressFailure(
-  events: readonly EgressEvent[],
-  failedNavigations: ReadonlySet<string>,
-): "BLOCKED_URL" | "UNREACHABLE" | null {
-  const relevant = events.filter((event) => failedNavigations.has(`${event.host}:${event.port}`));
-  if (relevant.some((event) => event.outcome === "blocked")) return "BLOCKED_URL";
-  if (relevant.some((event) => event.outcome === "unresolved" || event.outcome === "failed")) {
-    return "UNREACHABLE";
+async function checkRequestedUrl(
+  url: string,
+  {
+    resolve = async (host: string) =>
+      (await lookup(host, { all: true })).map((entry) => entry.address),
+    check = checkDestination,
+  }: NonNullable<CaptureOptions["destination"]> = {},
+): Promise<void> {
+  const { protocol, hostname, port } = new URL(url);
+  if (protocol !== "http:" && protocol !== "https:") {
+    throw new CaptureError("BLOCKED_URL", `Protocol ${protocol} is not allowed`);
   }
-  return null;
+  const host = hostname.replace(/^\[(.*)\]$/, "$1"); // IPv6 literal without its brackets
+  let addresses: string[];
+  try {
+    addresses = await resolve(host);
+  } catch (error) {
+    throw new CaptureError("UNREACHABLE", `Could not resolve ${host}`, { cause: error });
+  }
+  const verdict = check(Number(port || (protocol === "https:" ? 443 : 80)), addresses);
+  if (!verdict.allowed) throw new CaptureError("BLOCKED_URL", `Address refused: ${verdict.reason}`);
 }
 
 /**
@@ -116,44 +105,24 @@ export async function capturePage(
     settleTimeoutMs = 10_000,
     executablePath,
   } = options;
-  let proxy: EgressProxy | undefined;
   let browser: Browser | undefined;
   let deadlineReached = false;
   const deadline = setTimeout(() => {
     deadlineReached = true;
     void browser?.close();
   }, totalTimeoutMs);
-  // Destinations of main-frame navigations that failed: the requested URL, a redirect hop, or a
-  // later JavaScript redirect.
-  const failedNavigations = new Set<string>();
-
   try {
-    proxy = await startEgressProxy(options.egress);
-    browser = await chromium.launch({
-      ...(executablePath ? { executablePath } : {}),
-      proxy: { server: proxy.url },
-      args: BROWSER_ARGS,
-    });
+    await checkRequestedUrl(url, options.destination);
+    browser = await chromium.launch(executablePath ? { executablePath } : {});
     if (deadlineReached) {
       throw new CaptureError("TIMEOUT", "Capture exceeded its total time budget");
     }
-    const { events } = proxy;
-
     const context = await browser.newContext({ ...DEVICE, locale: "fr-FR" });
     const page = await context.newPage();
-    page.on("requestfailed", (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
-        failedNavigations.add(destinationKey(request.url()));
-      }
-    });
-
     const response = await page.goto(url, {
       waitUntil: "domcontentloaded",
       timeout: navigationTimeoutMs,
     });
-    const egressFailure = classifyEgressFailure(events, failedNavigations);
-    if (egressFailure) throw egressCaptureError(egressFailure);
-
     const status = response?.status() ?? null;
     const title = await page.title().catch(() => "");
     const head = await page
@@ -169,10 +138,8 @@ export async function capturePage(
 
     await page.waitForLoadState("networkidle", { timeout: settleTimeoutMs }).catch(() => undefined);
     await scrollThroughPage(page);
-    // The page may have navigated again while settling (e.g. a JavaScript redirect).
-    const lateFailure = classifyEgressFailure(events, failedNavigations);
-    if (lateFailure) throw egressCaptureError(lateFailure);
-    // Any other navigation failure leaves Chromium's own error page: never analyse it.
+    // A failed navigation, even a late one (JavaScript redirect), leaves Chromium's own error
+    // page: never analyse it.
     if (page.url().startsWith("chrome-error://")) {
       throw new CaptureError("CAPTURE_FAILED", "The page ended on a browser error page");
     }
@@ -188,9 +155,6 @@ export async function capturePage(
     if (deadlineReached) {
       throw new CaptureError("TIMEOUT", "Capture exceeded its total time budget", { cause: error });
     }
-    // A navigation refused by the proxy surfaces as a generic network error in Chromium.
-    const egressFailure = proxy ? classifyEgressFailure(proxy.events, failedNavigations) : null;
-    if (egressFailure) throw egressCaptureError(egressFailure, error);
     if (error instanceof errors.TimeoutError) {
       throw new CaptureError("TIMEOUT", "Page took too long to load", { cause: error });
     }
@@ -199,12 +163,5 @@ export async function capturePage(
   } finally {
     clearTimeout(deadline);
     await browser?.close();
-    await proxy?.close();
   }
-}
-
-function egressCaptureError(code: "BLOCKED_URL" | "UNREACHABLE", cause?: unknown): CaptureError {
-  return code === "BLOCKED_URL"
-    ? new CaptureError("BLOCKED_URL", "Destination refused by the egress policy", { cause })
-    : new CaptureError("UNREACHABLE", "Destination could not be resolved or reached", { cause });
 }

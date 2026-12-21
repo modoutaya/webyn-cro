@@ -6,8 +6,8 @@
  * Usage (in Docker, needs the API key and models of .env):
  *   docker compose run --rm --build api pnpm trap:check
  *
- * The page is rendered from the file, not fetched: the network side of the capture (egress
- * proxy) is tested separately, and it would refuse a local address.
+ * The page is rendered from the file, not fetched: the address check of the capture is tested
+ * separately, and it would refuse a local address.
  */
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";

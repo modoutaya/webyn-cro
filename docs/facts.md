@@ -79,5 +79,5 @@ téléphone (375×812) :
 docker compose run --rm --build api pnpm capture:check <url> [<url> ...]
 ```
 
-Le script fait la même capture qu'une analyse (proxy de sortie, écran de téléphone), sans appel
+Le script fait la même capture qu'une analyse (vérification de l'adresse, écran de téléphone), sans appel
 au modèle, et affiche les faits de chaque page.

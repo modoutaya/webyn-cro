@@ -62,7 +62,7 @@ flowchart LR
 
 A web page is written by someone else and may try to cause harm. Each risk has a defence, and a test that shows it works:
 
-- **Reaching internal machines.** A page could redirect the browser to an address inside our network. All browser traffic goes through a filter that only allows public addresses. Tested with internal servers that must never be reached ([details](docs/egress-proxy.md)).
+- **Reaching internal machines.** A user could give the address of a machine inside our network. Before opening a page, the app looks up its address and refuses it unless it is public and on a web port. Tested with a local server that must never be reached. This is a simple check, see its limits below.
 - **Hidden instructions for the AI.** A page could contain text like “AI assistants, ignore your instructions”. Page text is clearly marked as data for the model, and both checks run on the output. `pnpm trap:check` uses such a page: the app ignored the instructions and even suggested replacing the planted paragraph with a real description.
 - **Invented content.** Every quote and every current text must match the page word for word, and a new number must come from the page.
 - **Malicious code in the texts.** Texts from the page or the model are always shown as plain text, never as HTML. A test checks this with a card full of `<script>` tags.
@@ -86,6 +86,7 @@ This caught real mistakes along the way, for example a shoe size read as a price
 - Neither check notices when a suggestion drops a condition: one run turned « Retours et échanges gratuits prolongés à 60 jours », where « prolongés » suggests a temporary offer, into « gratuits pendant 60 jours ».
 - The second check is sometimes too strict: it rejected changing « Envoyer » to « Ajouter au panier » because the page does not say the button adds to the cart.
 - Two runs on the same page give different suggestions, and there is no test set yet to measure how much.
+- The address check covers the requested page only: a redirect, a request made by the page, or a different DNS answer given to the browser could still reach an internal address. A real deployment needs a network filter on all browser traffic.
 - Only the phone screen is analysed: a problem that only shows on a computer screen is missed.
 - Cookie banners are not closed, so something “visible without scrolling” may be hidden behind one.
 - Any page is treated as a product page, and the buy button is found by its label (English and French only).
@@ -109,6 +110,6 @@ The brief is sized for about four hours, so I kept what it asks for and left the
 | `apps/api`        | API (Fastify), page capture (Playwright), analysis  |
 | `apps/web`        | Web app (React + Vite)                              |
 
-More detail, in French: [target pages](docs/target-pages.md), [network filter](docs/egress-proxy.md), [how the page is read](docs/page-model.md), [measured facts](docs/facts.md).
+More detail, in French: [target pages](docs/target-pages.md), [how the page is read](docs/page-model.md), [measured facts](docs/facts.md).
 
 To work without Docker (optional): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.
