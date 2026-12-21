@@ -421,3 +421,14 @@ essais par page).
 - Vérifié ici jusqu'à l'appel au modèle (pas de réseau) : 22 blocs, l'injection visible est bien
   lue par l'agent.
 
+## 2026-12-21 · Phase 9 : le README
+
+- README réécrit pour décrire ce qui a été construit : exemple réel, schéma du pipeline, étapes,
+  choix et raisons, tableau menaces / défenses / preuves, mesures réelles, usage de l'agent de
+  code, limites, pistes coupées. Chiffres repris uniquement des essais transmis par Mamadou.
+- Deux affirmations du premier jet corrigées après vérification : « 100 lignes » pour la boucle
+  (le fichier en fait 129) et « 35 s d'analyse, surtout de la rédaction » (32 à 38 s de temps
+  modèle, vérificateur compris ; la répartition n'a été observée qu'une fois).
+- Version de Node.js corrigée dans le README (26+, pas 22.12+). `docs/architecture.md` signale
+  qu'il est le document de conception initial.
+

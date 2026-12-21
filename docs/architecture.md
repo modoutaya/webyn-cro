@@ -2,6 +2,11 @@
 
 19 décembre 2026 · Mamadou NDIAYE
 
+> Document de conception écrit avant la réalisation. Ce qui a été réellement construit, et en plus
+> simple sur plusieurs points (pas de verdict « réviser », pas de capture d'écran, pas de tâche en
+> arrière-plan), est décrit dans le [README](../README.md) ; les écarts et leurs raisons sont dans
+> [PLAN.md](../PLAN.md) (ligne de coupe) et le [journal](agent-log.md).
+
 ## Lecture de l’énoncé
 
 L’exercice ne teste pas la capacité à appeler un LLM. Il teste trois jugements : où mettre la frontière entre agent et code, comment traiter une page hostile, et comment produire des conseils qu’un non-développeur peut appliquer seul.
