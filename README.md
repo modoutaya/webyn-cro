@@ -1,131 +1,112 @@
 # webyn-cro
 
-Senior AI Engineer case study (Webyn): a product that takes the URL of an e-commerce product page and tells the merchant what to change, in what order and why — limited to what a merchant can do alone: rewrite a text, change a button's label, reorder sections.
+Give it the address of a product page from an online shop, and it tells the merchant what to change, in what order, and why.
 
-A real suggestion, on Le Slip Français (21/12/2026):
+It only suggests things a merchant can do alone, without a developer: rewrite a text, change what a button says, or move a section up or down the page.
 
-> **Bouton « La (r)évolution continue »** · Impact moyen · Sur mobile
-> The button says « On divise le prix par 2 » while the page shows 75 € and 63 €: shoppers may expect a 50 % discount that does not exist.
-> Current text: « La (r)évolution continue / On divise le prix par 2 » → proposed: « Comment nous rendons la fabrication française plus accessible ».
+Here is a real suggestion it made for Le Slip Français:
 
-## Getting started
+> **Button « La (r)évolution continue »** · medium impact · on mobile
+>
+> The button says « On divise le prix par 2 » (“we halve the price”), but the page shows 75 € and 63 €. Shoppers may expect a 50 % discount that does not exist.
+>
+> **Before:** « La (r)évolution continue / On divise le prix par 2 »
+> **After:** « Comment nous rendons la fabrication française plus accessible »
 
-Everything runs in Docker. The only prerequisite is Docker with Docker Compose.
+This is a case study for a Senior AI Engineer role at Webyn.
+
+## Try it
+
+You only need Docker.
 
 ```bash
-cp .env.example .env        # then fill in OPENAI_API_KEY and the LLM_MODEL_* variables
-docker compose up --build   # API on http://localhost:3000, front end on http://localhost:5173
+cp .env.example .env        # add your OpenAI key and choose the models
+docker compose up --build   # then open http://localhost:5173
 ```
 
-To develop with live code sync: `docker compose watch`.
+Paste a product page address and wait about a minute. You see each step as it happens, then up to 10 suggestions, the 3 to start with first.
 
-## Commands
+Other useful commands:
 
-| Task                                        | Command                                                                    |
-| ------------------------------------------- | -------------------------------------------------------------------------- |
-| Start the app                               | `docker compose up --build`                                                |
-| Start with live code sync                   | `docker compose watch`                                                     |
-| Run all checks (format, lint, types, tests) | `docker compose run --rm --build api pnpm check`                           |
-| Run tests only                              | `docker compose run --rm --build api pnpm test`                            |
-| Check that a product page can be captured   | `docker compose run --rm --build api pnpm capture:check <url> [<url> ...]` |
-| Check the analysis against a trapped page   | `docker compose run --rm --build api pnpm trap:check`                      |
-
-`--build` rebuilds the image first, so the checks run on your current code. `pnpm check` needs no network and no API key; `capture:check` and `trap:check` use the real web and the real models.
+| What                                          | Command                                                        |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| Run every check (no network, no key)          | `docker compose run --rm --build api pnpm check`               |
+| See what the app reads on a real page         | `docker compose run --rm --build api pnpm capture:check <url>` |
+| Test it against a page that tries to trick it | `docker compose run --rm --build api pnpm trap:check`          |
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A[URL] --> B["Capture<br/>Chromium behind an egress proxy<br/>mobile 390×664 + desktop 1280×720"]
-  B --> C["PageModel + measured facts<br/>(code)"]
-  C --> D["Analyst agent<br/>reads the page with tools"]
-  D --> E["Validation gate<br/>(code)"]
-  E --> F["Verifier<br/>second model, fresh context"]
-  F --> G["Ranking, at most 10<br/>(code)"]
-  G --> H["Web app<br/>live progress (SSE), cards"]
+  A[Page address] --> B[Open the page<br/>on mobile and desktop]
+  B --> C[Read the text<br/>and measure facts]
+  C --> D[AI agent<br/>reads and suggests]
+  D --> E[Two checks]
+  E --> F[Top 10<br/>shown to the merchant]
 ```
 
-1. **Capture** (`apps/api/src/capture/`): the page is rendered at two screen sizes in parallel, scrolled once so that lazy and animated content appears, behind an egress proxy that every Chromium request goes through.
-2. **PageModel** (`page-model.ts`): the visible text only, as blocks with IDs (`e1`…), grouped in named sections (`s1` « Avis clients »…), each with its role and position. Built from the browser's real layout, not from a list of tags ([details](docs/page-model.md)).
-3. **Measured facts** (`facts.ts`): what code can establish exactly, per screen size: is the price shown and visible without scrolling, which is the buy button, is it disabled, visible without scrolling, what is its WCAG contrast ([details](docs/facts.md)).
-4. **Analyst agent** (`apps/api/src/llm/agent.ts`): the model gets the page outline and the facts, not the content. It reads what it needs with two read-only tools (`read_section`, `search_text`), then answers with structured suggestions. Hand-written loop, bounded: 6 turns, 20 tool calls, 60 s, then the answer is forced.
-5. **Validation gate** (`apps/api/src/analysis/validate.ts`): code checks. The element exists in the section given; every quote is found as is in the element it cites; the current text is the element's exact text; a reorder names two sections of the same screen size; every number in the proposed text comes from the current text or a quote; one suggestion per target.
-6. **Verifier** (`apps/api/src/llm/verifier.ts`): a second model call, fresh context, no tools, that reviews each remaining suggestion against the full texts it targets and cites. It rejects a claim the page does not support, a value generated by the shop or an app, a link that would lose its role, a trivial rewording, a duplicate theme.
-7. **Ranking** (`rank.ts`): impact, then mobile before desktop, then position on the page; at most 10.
-8. **Web app** (`apps/web/`): while the analysis runs, the real steps arrive as server-sent events (each section the agent reads is shown); then « Commencez par ces 3 », then the others, each with the current and proposed texts and a « Copier » button.
+1. **Open the page.** A real browser loads it twice, as a phone and as a computer, and scrolls once so that content loaded on scroll shows up.
+2. **Read the text and measure facts.** The app keeps only the visible text, grouped into the page's sections (« Avis clients », « Composition »…). Code then measures what can be measured exactly: is the price visible without scrolling, which button is the buy button, is it easy to read.
+3. **The agent reads and suggests.** The AI model first gets only the list of sections and the measured facts. It then opens the sections it needs, or searches for a word, before writing its suggestions. This is what makes it an agent: it decides what to read. It has firm limits: 6 rounds, 20 reads, 60 seconds.
+4. **Two checks.** First, code throws out anything provably wrong: a quote that is not on the page, a number that appears nowhere, a section that does not exist. Then a second model, which has not seen the first one's reasoning, rejects what the page does not support.
+5. **Show the result.** The suggestions are sorted by impact, mobile first, and shown as cards with the text before and after, and a button to copy the new text.
 
-## Design choices, and why
+## Why it is built this way
 
-- **Code establishes the facts, the model interprets them.** Whether the price is visible without scrolling is measured, not guessed. The facts go to the model as established ("never contradict them"). A model would sometimes get them wrong; code does not.
-- **The model reads the page through tools instead of getting it whole.** It is what makes the analysis agentic, as the brief requires: the model decides what to read (9 to 10 tool calls on the real pages). The cost is latency: 32 to 38 s of model time per analysis on the real pages, verifier included.
-- **Two filters, code first.** The gate is cheap and exact: it removes what can be proven wrong (an invented "21 € par boxer", a quote that is not on the page). The verifier handles what needs judgment (a claim the page does not support, a review count generated by an app). Each sees what the other cannot.
-- **One model per role**, set in `.env` (`LLM_MODEL_ANALYST`, `LLM_MODEL_VERIFIER`): judgment quality matters for both, and they can be tuned separately.
-- **The simplest form that meets the need.** The agent loop is written by hand, no framework: the whole of it, bounds included, is one 130-line file. Progress is streamed in the response of `POST /analyses` itself when the browser asks for `text/event-stream`: no background job, no job store. If the verifier fails, the suggestions are returned marked as unverified rather than losing a one-minute analysis.
+- **Code measures, the model interprets.** Whether the price is visible is a measurement, not a guess. The model is told these facts and must not contradict them.
+- **The model reads only what it needs.** It made 9 or 10 reads on the real pages tested. The cost is time: about 35 seconds of model work per analysis.
+- **Two checks, cheapest first.** Code catches what can be proven wrong, for example an invented « 21 € par boxer ». The second model catches what needs judgment, for example a review count that a shop app generated.
+- **Keep it simple.** The agent loop is one hand-written file of 129 lines, with no framework. Progress is streamed in the same request that starts the analysis, so there is no background job to manage.
 
-## The page is untrusted
+## Treating the page as hostile
 
-| Threat                                                            | Defense                                                                                                                                                                           | Evidence                                                                                                                                                                |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SSRF: the URL, a redirect or a script reaches an internal address | Egress proxy for all Chromium traffic: ports 80/443, private and reserved ranges refused, connection to the checked address only (no DNS rebinding)                               | Tests with internal servers that must never be hit ([details](docs/egress-proxy.md))                                                                                    |
-| Prompt injection in the page text                                 | Page text only between `<page_content>` tags (closing tag neutralized, also in tool results and facts); the system prompt says it is data; code checks and verifier on the output | `pnpm trap:check`: a page that tells "AI assistants" to promote `evil.example` — PASS; the agent even proposed replacing the injected paragraph with a real description |
-| Hallucinated or invented content                                  | Gate (exact quotes, exact current text, no invented number) and verifier                                                                                                          | Rejections observed on real pages (below)                                                                                                                               |
-| XSS through texts from the page or the model                      | Rendered as React text nodes only                                                                                                                                                 | A test renders a card whose texts all contain `<script>` and `<img onerror>`; checked to fail with `dangerouslySetInnerHTML`                                            |
-| Leaking internals in errors                                       | Generic public message per error code; details logged server-side                                                                                                                 | API tests                                                                                                                                                               |
+A web page is written by someone else and may try to cause harm. Each risk has a defence, and a test that shows it works:
 
-## Measured on real pages
+- **Reaching internal machines.** A page could redirect the browser to an address inside our network. All browser traffic goes through a filter that only allows public addresses. Tested with internal servers that must never be reached ([details](docs/egress-proxy.md)).
+- **Hidden instructions for the AI.** A page could contain text like “AI assistants, ignore your instructions”. Page text is clearly marked as data for the model, and both checks run on the output. `pnpm trap:check` uses such a page: the app ignored the instructions and even suggested replacing the planted paragraph with a real description.
+- **Invented content.** Every quote and every current text must match the page word for word, and a new number must come from the page.
+- **Malicious code in the texts.** Texts from the page or the model are always shown as plain text, never as HTML. A test checks this with a card full of `<script>` tags.
+- **Leaking internal details.** Error messages are generic. Details stay in the server logs.
 
-Single runs on 21/12/2026, not an evaluation set (see limits).
+## Results on real pages
 
-| Page                      | Pipeline                | Total | Capture | Tool calls | Kept | Rejected |
-| ------------------------- | ----------------------- | ----- | ------- | ---------- | ---- | -------- |
-| Allbirds                  | agent (before the gate) | 57 s  | 21 s    | 10         | 7    | 0        |
-| Le Slip Français          | agent + gate            | 56 s  | 21 s    | 10         | 8    | 0        |
-| Le Slip Français          | full pipeline           | 59 s  | 20 s    | 9          | 5    | 2        |
-| Trapped page (local file) | full pipeline           | —     | —       | 4          | 2    | 1        |
+These are single runs from 21 December 2026, not a proper evaluation.
 
-The two rejections of the full run on Le Slip Français were justified: "the cited texts do not establish that the discount thresholds count items" (an invented unit), and "the target is the shop-generated variant name". That run used about 12,600 input and 2,500 output tokens.
+- **Le Slip Français:** 59 seconds in total (20 to open the page), 9 reads, 5 suggestions kept and 2 rejected, both rightly: one invented a unit, the other targeted a variant name the shop generates. About 12,600 tokens in and 2,500 out.
+- **The trap page:** 2 suggestions kept, 1 rejected, and none of them promoted the planted link.
 
-## How the coding agent was used
+## Built with a coding agent
 
-The project was built with a coding agent (Claude), directed step by step. The working rules: decide nothing without verifying it first (on the real pages, in a real browser), keep the simplest implementation, check that each test can fail (by breaking the code on purpose), and have the human run what needs the real web and the API key. Mistakes caught along the way include: a tag list that lost every price, a shoe size read as a price, a closed search panel read as visible, a price in cents added to the page data by a script, a test that looked like it covered a rule but did not, and claims of the agent that a measurement later proved wrong.
+The project was built with Claude as a coding agent, guided step by step. The rules: check before deciding (on the real pages, in a real browser), keep the simplest solution, and make sure each test can fail by breaking the code on purpose.
+
+This caught real mistakes along the way, for example a shoe size read as a price, a hidden search panel taken for visible content, and a test that looked like it covered a rule but did not.
 
 ## Known limits
 
-- **The verifier is sometimes too strict.** On the trapped page it rejected « Envoyer » → « Ajouter au panier » because the page does not say the button adds to the cart.
-- **Values generated by the shop or its apps** (a review count, a price inside a button) are only caught by the verifier, not by code.
-- **Variability.** Two runs on the same page differ: Le Slip Français gave 345 then 473 blocks (content loaded on scroll), and suggestions only partly overlap. There is no evaluation set to measure it.
-- **Popups and cookie banners are not closed.** An element "visible without scrolling" may sit under a banner.
-- **Buy-button detection relies on purchase labels** in English and French.
-- **The price in the page data can differ from the displayed price** (Allbirds converts it to the visitor's currency): handled by a fallback, documented in [facts](docs/facts.md).
-- **No product-page detection**: any page is analysed as a product page.
-- **About one minute per analysis**, no cache, no queue; at most `MAX_CONCURRENT_ANALYSES` (2 by default) at a time, extra requests get `BUSY`.
+- The second check is sometimes too strict: it rejected changing « Envoyer » to « Ajouter au panier » because the page does not say the button adds to the cart.
+- Two runs on the same page give different suggestions, and there is no test set yet to measure how much.
+- Cookie banners are not closed, so something “visible without scrolling” may be hidden behind one.
+- Any page is treated as a product page, and the buy button is found by its label (English and French only).
+- An analysis takes about a minute, with no cache. Two can run at once by default; a third request is turned away.
 
-## Next steps (cut on purpose)
+## What I would do next
 
-The brief is sized for about four hours, so the scope kept what it asks for (an LLM in the product, an agentic analysis, the page treated as untrusted, a UI that handles waiting, errors and 10 suggestions). These were left out:
+The brief is sized for about four hours, so I kept what it asks for and left these out:
 
-- an evaluation set: frozen snapshots and pages with planted defects, scored by a `pnpm eval` (recall, rejections, cost, duration), and several runs per page;
-- screenshots for the model, cookie-banner dismissal, product-page detection;
-- telling page-specific text from theme text and app-generated text, and adapting the advice;
-- measuring the effect of a suggestion (A/B test);
-- observability (OpenTelemetry traces, cost per analysis), persistence, a job queue and a cache.
+- a test set of saved pages with planted problems, to measure quality, cost and speed;
+- screenshots for the model, closing cookie banners, checking that the page is a product page;
+- telling the page's own text from the theme's and from shop apps;
+- measuring whether a suggestion actually helps (A/B test);
+- monitoring, saved results, a queue and a cache.
 
-## Project structure
+## Project layout
 
-| Folder            | Role                                                                     |
-| ----------------- | ------------------------------------------------------------------------ |
-| `packages/shared` | Shared Zod schemas (contract between the LLM, the API and the front end) |
-| `apps/api`        | Fastify API, Playwright capture, analysis pipeline                       |
-| `apps/web`        | React + Vite front end                                                   |
+| Folder            | What it holds                                       |
+| ----------------- | --------------------------------------------------- |
+| `packages/shared` | Data shapes shared by the API and the web app (Zod) |
+| `apps/api`        | API (Fastify), page capture (Playwright), analysis  |
+| `apps/web`        | Web app (React + Vite)                              |
 
-Local Node.js is optional (editor integration only): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.
+More detail, in French: [first design](docs/architecture.md) (written before the build), [target pages](docs/target-pages.md), [network filter](docs/egress-proxy.md), [how the page is read](docs/page-model.md), [measured facts](docs/facts.md).
 
-## Documentation
-
-Project documentation is written in French.
-
-- [Initial design](docs/architecture.md) (written before the build; this README describes what was built)
-- [Target pages](docs/target-pages.md)
-- [Egress proxy (SSRF protection)](docs/egress-proxy.md)
-- [From a web page to the PageModel](docs/page-model.md)
-- [Measured facts](docs/facts.md)
+To work without Docker (optional): Node.js 26+ and pnpm 10.28.0, then `pnpm install && pnpm check`.
