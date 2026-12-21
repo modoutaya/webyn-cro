@@ -432,3 +432,20 @@ essais par page).
 - Version de Node.js corrigée dans le README (26+, pas 22.12+). `docs/architecture.md` signale
   qu'il est le document de conception initial.
 
+
+## 2026-12-21 · Étape 6c : des cartes plus lisibles
+
+- Demande de Mamadou : la carte est trop basique. Maquette montrée et validée avant le code.
+- Carte (`Suggestions.tsx`) : numéro de priorité, pastilles impact / écran / section, résumé des
+  impacts en tête, avant / après côte à côte qui s'empilent sur téléphone (`flex-wrap`, colonnes
+  d'au moins 240 px, vérifié en capture à 390 et 800 px), « Marquer comme fait » gardé le temps de
+  la page. Contraste de chaque couple texte / fond calculé : 5,25:1 au minimum.
+- Réordonnancement : listes des sections avant / après, de la section déplacée à celle après
+  laquelle elle va. Affirmation corrigée avant le code : j'avais dit que `sectionNames` suffisait
+  « sans changer l'API » ; or les sections sont numérotées d'abord pour le mobile, puis pour
+  l'ordinateur, et un dictionnaire ne dit ni l'écran ni l'ordre. Remplacé par `page.sections`
+  (id, nom, écran, dans l'ordre de la page) : le contrat est écrit dans le schéma.
+- Tests vérifiés par mutation : filtre par écran retiré, position d'insertion décalée,
+  raccourcissement des longues listes désactivé ; chacun fait échouer au moins un test. Deux
+  erreurs dans mes propres tests trouvées ainsi (un test de « frontière » qui ne prouvait rien,
+  une attente fausse) et corrigées. 243 tests.

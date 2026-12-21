@@ -32,8 +32,11 @@ export const AnalysisResult = z.object({
     title: z.string(),
     blockCount: z.number().int().nonnegative(),
     truncated: z.boolean(),
-    /** Merchant-facing name of each section, by ID (page text: render as text). */
-    sectionNames: z.record(z.string(), z.string()),
+    /**
+     * Sections that hold content, in page order within each screen size. Names are page text:
+     * render them as text.
+     */
+    sections: z.array(z.object({ id: z.string(), name: z.string(), viewport: Viewport })),
   }),
   suggestions: z.array(AnalyzedSuggestion),
   /** Suggestions dropped by code checks after generation, with the reason. */

@@ -153,6 +153,7 @@ P0 :
     - Fait : un message en français par code d'erreur (le typage impose qu'aucun code ne manque) ; des suggestions non vérifiées (vérificateur en échec) sont signalées comme telles.
 - [x] **Cartes de suggestions** groupées par priorité, encart « Commencez par ces 3 », avant / après avec bouton « Copier ».
     - Fait (étape 6b, `apps/web/src/Suggestions.tsx`) : « Commencez par ces 3 » puis « Ensuite », dans l'ordre calculé par l'API ; impact, écran, section par son nom ; texte actuel et texte proposé avec « Copier » ; réordonnancement dit en clair (« Déplacer la section « Avis clients » juste après… »).
+    - Refait (étape 6c, à la demande de Mamadou : carte « trop basique ») : numéro de priorité, pastilles impact / écran / section, résumé « 3 à impact fort · 2 à impact moyen », avant / après côte à côte (empilés sur téléphone), réordonnancement montré en listes de sections avant / après, « Marquer comme fait » (le temps de la page). `page.sectionNames` remplacé par `page.sections` (id, nom, écran, dans l'ordre de la page).
 - [x] **Tout le texte rendu comme texte**, jamais comme HTML.
     - Fait : rendu React en nœuds texte ; test XSS sur une carte dont tous les textes contiennent du HTML, vérifié en échec avec `dangerouslySetInnerHTML`.
 
