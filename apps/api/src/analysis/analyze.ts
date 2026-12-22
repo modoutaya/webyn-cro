@@ -5,26 +5,7 @@ import type { Verify } from "../llm/verifier";
 import { rankSuggestions } from "./rank";
 import { validateSuggestions } from "./validate";
 
-/** HTTP status returned for each error code. */
-const HTTP_STATUS: Record<ErrorCode, number> = {
-  INVALID_URL: 400,
-  CAPTURE_FAILED: 502,
-  BLOCKED_URL: 422,
-  UNREACHABLE: 502,
-  BOT_PROTECTED: 502,
-  TIMEOUT: 504,
-  EMPTY_PAGE: 422,
-  LLM_REFUSED: 502,
-  LLM_INCOMPLETE: 502,
-  LLM_ERROR: 502,
-  BUSY: 429,
-  BAD_REQUEST: 400,
-  INTERNAL_ERROR: 500,
-};
-
 export class AnalysisError extends Error {
-  readonly httpStatus: number;
-
   constructor(
     readonly code: ErrorCode,
     message: string,
@@ -32,7 +13,6 @@ export class AnalysisError extends Error {
   ) {
     super(message, options);
     this.name = "AnalysisError";
-    this.httpStatus = HTTP_STATUS[code];
   }
 }
 

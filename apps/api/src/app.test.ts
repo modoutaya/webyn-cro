@@ -39,18 +39,6 @@ describe("API", () => {
     expect(response.json()).toEqual({ status: "ok" });
   });
 
-  it("POST /analyses returns the analysis result", async () => {
-    analyze.mockResolvedValueOnce(result);
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual(result);
-    expect(analyze).toHaveBeenLastCalledWith("https://shop.example/p", undefined);
-  });
-
   /** Events of a server-sent event stream: [event, data]. */
   const eventsOf = (payload: string) =>
     payload
@@ -64,7 +52,6 @@ describe("API", () => {
     app.inject({
       method: "POST",
       url: "/analyses",
-      headers: { accept: "text/event-stream" },
       payload,
     });
 
@@ -81,6 +68,7 @@ describe("API", () => {
       ["progress", { step: "reading", detail: "Avis clients" }],
       ["result", result],
     ]);
+    expect(analyze).toHaveBeenLastCalledWith("https://shop.example/p", expect.any(Function));
   });
 
   it("POST /analyses streams an error event with the public message only", async () => {
@@ -93,6 +81,20 @@ describe("API", () => {
     const unexpected = await stream({ url: "https://shop.example/p" });
     expect(eventsOf(unexpected.payload)).toEqual([
       ["error", { error: { code: "INTERNAL_ERROR", message: "Internal server error" } }],
+    ]);
+  });
+
+  it("POST /analyses never streams internal error details", async () => {
+    analyze.mockRejectedValueOnce(
+      new AnalysisError(
+        "LLM_ERROR",
+        "Model call failed: 401 Incorrect API key provided: sk-proj-abcd",
+      ),
+    );
+    const response = await stream({ url: "https://shop.example/p" });
+    expect(response.payload).not.toContain("sk-proj");
+    expect(eventsOf(response.payload)).toEqual([
+      ["error", { error: { code: "LLM_ERROR", message: "The analysis failed" } }],
     ]);
   });
 
@@ -111,52 +113,6 @@ describe("API", () => {
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe("INVALID_URL");
     expect(analyze).not.toHaveBeenCalled();
-  });
-
-  it("POST /analyses maps an analysis error to its HTTP status and code", async () => {
-    analyze.mockRejectedValueOnce(new AnalysisError("TIMEOUT", "Page took too long to load"));
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(504);
-    expect(response.json()).toEqual({
-      error: { code: "TIMEOUT", message: "The page took too long to load" },
-    });
-  });
-
-  it("POST /analyses never returns internal error details", async () => {
-    analyze.mockRejectedValueOnce(
-      new AnalysisError(
-        "LLM_ERROR",
-        "Model call failed: 401 Incorrect API key provided: sk-proj-abcd",
-      ),
-    );
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(502);
-    expect(response.body).not.toContain("sk-proj");
-    expect(response.json()).toEqual({
-      error: { code: "LLM_ERROR", message: "The analysis failed" },
-    });
-  });
-
-  it("POST /analyses hides unexpected errors behind a 500", async () => {
-    analyze.mockRejectedValueOnce(new TypeError("secret internal detail"));
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(500);
-    expect(response.body).not.toContain("secret internal detail");
-    expect(response.json()).toEqual({
-      error: { code: "INTERNAL_ERROR", message: "Internal server error" },
-    });
   });
 
   it("POST /analyses answers malformed JSON with BAD_REQUEST", async () => {
