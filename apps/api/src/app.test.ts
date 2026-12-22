@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { AnalysisError } from "./analysis/analyze";
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
-import { createConfiguredGenerator, createOpenAiClient } from "./wiring";
+import { createOpenAiClient } from "./wiring";
 
 const result: AnalysisResult = {
   page: {
@@ -171,26 +171,26 @@ describe("API", () => {
   });
 });
 
-describe("createConfiguredGenerator", () => {
-  it.each([
-    [{ OPENAI_API_KEY: "key" }, "LLM_MODEL_ANALYST"],
-    [{ LLM_MODEL_ANALYST: "model-x" }, "OPENAI_API_KEY"],
-  ])("turns missing configuration %j into CONFIG_ERROR naming %s", async (env, variable) => {
-    const generate = createConfiguredGenerator(loadConfig(env));
-    const call = generate({} as never);
-    await expect(call).rejects.toBeInstanceOf(AnalysisError);
-    await expect(call).rejects.toMatchObject({ code: "CONFIG_ERROR" });
-    await expect(call).rejects.toThrow(variable);
-  });
-});
+/** The variables the server does not start without. */
+const required = {
+  OPENAI_API_KEY: "key",
+  LLM_MODEL_ANALYST: "model-a",
+  LLM_MODEL_VERIFIER: "model-v",
+};
 
 describe("loadConfig", () => {
-  it("treats an empty variable as missing", () => {
-    expect(loadConfig({ OPENAI_API_KEY: "" }).OPENAI_API_KEY).toBeUndefined();
+  it.each(Object.keys(required))("refuses a missing or empty %s, naming it", (variable) => {
+    expect(() => loadConfig({ ...required, [variable]: undefined })).toThrow(variable);
+    expect(() => loadConfig({ ...required, [variable]: "" })).toThrow(variable);
   });
 
   it("ignores variables it no longer reads, so an older .env still starts", () => {
-    const config = loadConfig({ LLM_PROVIDER: "openai", LLM_MODEL_FAST: "x", NODE_ENV: "dev" });
+    const config = loadConfig({
+      ...required,
+      LLM_PROVIDER: "openai",
+      LLM_MODEL_FAST: "x",
+      NODE_ENV: "dev",
+    });
     expect(config).not.toHaveProperty("LLM_PROVIDER");
     expect(config).not.toHaveProperty("LLM_MODEL_FAST");
     expect(config).not.toHaveProperty("NODE_ENV");
@@ -199,7 +199,7 @@ describe("loadConfig", () => {
 
 describe("createOpenAiClient", () => {
   it("applies explicit timeout and retry bounds instead of the SDK defaults", () => {
-    const client = createOpenAiClient("key", loadConfig({}));
+    const client = createOpenAiClient("key", loadConfig(required));
     expect(client.timeout).toBe(120_000);
     expect(client.maxRetries).toBe(1);
   });

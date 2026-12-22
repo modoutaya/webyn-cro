@@ -17,7 +17,6 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   LLM_REFUSED: 502,
   LLM_INCOMPLETE: 502,
   LLM_ERROR: 502,
-  CONFIG_ERROR: 503,
   BUSY: 429,
   BAD_REQUEST: 400,
   INTERNAL_ERROR: 500,
@@ -77,7 +76,7 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
       onProgress?.({ step: "analysis" });
       generation = await deps.generate(snapshot, onProgress);
     } catch (error) {
-      if (error instanceof LlmError || error instanceof AnalysisError) {
+      if (error instanceof LlmError) {
         throw new AnalysisError(error.code, error.message, { cause: error });
       }
       throw error;

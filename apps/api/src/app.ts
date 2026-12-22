@@ -30,7 +30,6 @@ const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
   LLM_REFUSED: "The model refused to analyze this page",
   LLM_INCOMPLETE: "The model response was incomplete",
   LLM_ERROR: "The analysis failed",
-  CONFIG_ERROR: "The service is not configured",
   BUSY: "Too many analyses are running, retry shortly",
   BAD_REQUEST: "Malformed request",
   INTERNAL_ERROR: "Internal server error",
