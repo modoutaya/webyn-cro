@@ -63,6 +63,33 @@ const BOT_HINTS = [
 ];
 
 /**
+ * Refuses a loaded page that is not the product page: a bot-protection challenge, or an HTTP
+ * error. `head` is the start of the page's visible text.
+ */
+export function checkResponse(status: number | null, title: string, head: string): void {
+  const looksLikeChallenge = BOT_HINTS.some((hint) => hint.test(`${title}\n${head}`));
+  if (looksLikeChallenge || status === 403 || status === 429) {
+    throw new CaptureError("BOT_PROTECTED", `Bot protection suspected (HTTP ${status ?? "?"})`);
+  }
+  if (status !== null && status >= 400) {
+    throw new CaptureError("CAPTURE_FAILED", `Page answered with HTTP ${status}`);
+  }
+}
+
+/** Names any capture failure. `deadlineReached`: the total time budget closed the browser. */
+export function toCaptureError(error: unknown, deadlineReached: boolean): CaptureError {
+  if (error instanceof CaptureError) return error;
+  if (deadlineReached) {
+    return new CaptureError("TIMEOUT", "Capture exceeded its total time budget", { cause: error });
+  }
+  if (error instanceof errors.TimeoutError) {
+    return new CaptureError("TIMEOUT", "Page took too long to load", { cause: error });
+  }
+  const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
+  return new CaptureError("CAPTURE_FAILED", `Could not load page: ${message}`, { cause: error });
+}
+
+/**
  * Refuses an address that is not public, or not on a web port, before the browser opens it: the
  * URL comes from an untrusted user (SSRF). Only the requested address is checked, not redirects,
  * nor the page's own requests, nor a second DNS answer to the browser (README, known limits).
@@ -137,13 +164,7 @@ export async function capturePage(
     const head = await page
       .evaluate(() => document.body?.innerText.slice(0, 2_000) ?? "")
       .catch(() => "");
-    const looksLikeChallenge = BOT_HINTS.some((hint) => hint.test(`${title}\n${head}`));
-    if (looksLikeChallenge || status === 403 || status === 429) {
-      throw new CaptureError("BOT_PROTECTED", `Bot protection suspected (HTTP ${status ?? "?"})`);
-    }
-    if (status !== null && status >= 400) {
-      throw new CaptureError("CAPTURE_FAILED", `Page answered with HTTP ${status}`);
-    }
+    checkResponse(status, title, head);
 
     await timed("settle", () =>
       page.waitForLoadState("networkidle", { timeout: settleTimeoutMs }).catch(() => undefined),
@@ -161,15 +182,7 @@ export async function capturePage(
       ...buildPageModel(await timed("extract", () => extractPage(page))),
     };
   } catch (error) {
-    if (error instanceof CaptureError) throw error;
-    if (deadlineReached) {
-      throw new CaptureError("TIMEOUT", "Capture exceeded its total time budget", { cause: error });
-    }
-    if (error instanceof errors.TimeoutError) {
-      throw new CaptureError("TIMEOUT", "Page took too long to load", { cause: error });
-    }
-    const message = error instanceof Error ? error.message.split("\n")[0] : String(error);
-    throw new CaptureError("CAPTURE_FAILED", `Could not load page: ${message}`, { cause: error });
+    throw toCaptureError(error, deadlineReached);
   } finally {
     clearTimeout(deadline);
     await browser?.close();
