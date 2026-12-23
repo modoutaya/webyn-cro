@@ -4,17 +4,6 @@ import { LlmAnalysisOutput } from "./schema";
 
 type LlmErrorCode = "LLM_REFUSED" | "LLM_INCOMPLETE" | "LLM_ERROR";
 
-export class LlmError extends Error {
-  constructor(
-    readonly code: LlmErrorCode,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-    this.name = "LlmError";
-  }
-}
-
 export type Usage = { inputTokens: number; outputTokens: number };
 
 export type RejectedSuggestion = { id: string; reason: string };
@@ -50,6 +39,17 @@ export type ParsedResponse = {
   output_parsed: unknown;
   usage?: { input_tokens: number; output_tokens: number } | null | undefined;
 };
+
+export class LlmError extends Error {
+  constructor(
+    readonly code: LlmErrorCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "LlmError";
+  }
+}
 
 /** Turns a raw model response into suggestions, or a typed error. */
 export function interpretResponse(response: ParsedResponse, model: string): GenerationResult {

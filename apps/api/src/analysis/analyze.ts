@@ -5,17 +5,6 @@ import type { Verify } from "../llm/verifier";
 import { rankSuggestions } from "./rank";
 import { validateSuggestions } from "./validate";
 
-export class AnalysisError extends Error {
-  constructor(
-    readonly code: ErrorCode,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-    this.name = "AnalysisError";
-  }
-}
-
 type AnalyzeDeps = {
   capture: (url: string) => Promise<PageSnapshot>;
   generate: GenerateSuggestions;
@@ -27,6 +16,17 @@ export type AnalyzeUrl = (
   url: string,
   onProgress?: (progress: AnalysisProgress) => void,
 ) => Promise<AnalysisResult>;
+
+export class AnalysisError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "AnalysisError";
+  }
+}
 
 /** Pipeline: capture, agent analysis, code checks (validate.ts), verifier, order (rank.ts). */
 export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {

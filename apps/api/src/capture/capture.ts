@@ -20,17 +20,6 @@ export type CaptureStep = "launch" | "load" | "settle" | "scroll" | "extract";
 type CaptureErrorCode =
   "TIMEOUT" | "CAPTURE_FAILED" | "BLOCKED_URL" | "UNREACHABLE" | "BOT_PROTECTED";
 
-export class CaptureError extends Error {
-  constructor(
-    readonly code: CaptureErrorCode,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-    this.name = "CaptureError";
-  }
-}
-
 type CaptureOptions = {
   /**
    * Hard deadline for the whole capture (launch, navigation, rendering, extraction). When it
@@ -51,6 +40,17 @@ type CaptureOptions = {
     check?: (port: number, addresses: readonly string[]) => DestinationCheck;
   };
 };
+
+export class CaptureError extends Error {
+  constructor(
+    readonly code: CaptureErrorCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "CaptureError";
+  }
+}
 
 /** Signs of a bot-protection challenge page instead of the product page. */
 const BOT_HINTS = [
