@@ -5,38 +5,6 @@ import type { Verify } from "../llm/verifier";
 import { rankSuggestions } from "./rank";
 import { validateSuggestions } from "./validate";
 
-/** HTTP status returned for each error code. */
-const HTTP_STATUS: Record<ErrorCode, number> = {
-  INVALID_URL: 400,
-  CAPTURE_FAILED: 502,
-  BLOCKED_URL: 422,
-  UNREACHABLE: 502,
-  BOT_PROTECTED: 502,
-  TIMEOUT: 504,
-  EMPTY_PAGE: 422,
-  LLM_REFUSED: 502,
-  LLM_INCOMPLETE: 502,
-  LLM_ERROR: 502,
-  CONFIG_ERROR: 503,
-  BUSY: 429,
-  BAD_REQUEST: 400,
-  INTERNAL_ERROR: 500,
-};
-
-export class AnalysisError extends Error {
-  readonly httpStatus: number;
-
-  constructor(
-    readonly code: ErrorCode,
-    message: string,
-    options?: { cause?: unknown },
-  ) {
-    super(message, options);
-    this.name = "AnalysisError";
-    this.httpStatus = HTTP_STATUS[code];
-  }
-}
-
 type AnalyzeDeps = {
   capture: (url: string) => Promise<PageSnapshot>;
   generate: GenerateSuggestions;
@@ -48,6 +16,17 @@ export type AnalyzeUrl = (
   url: string,
   onProgress?: (progress: AnalysisProgress) => void,
 ) => Promise<AnalysisResult>;
+
+export class AnalysisError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+    options?: { cause?: unknown },
+  ) {
+    super(message, options);
+    this.name = "AnalysisError";
+  }
+}
 
 /** Pipeline: capture, agent analysis, code checks (validate.ts), verifier, order (rank.ts). */
 export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
@@ -77,7 +56,7 @@ export function createAnalyzer(deps: AnalyzeDeps): AnalyzeUrl {
       onProgress?.({ step: "analysis" });
       generation = await deps.generate(snapshot, onProgress);
     } catch (error) {
-      if (error instanceof LlmError || error instanceof AnalysisError) {
+      if (error instanceof LlmError) {
         throw new AnalysisError(error.code, error.message, { cause: error });
       }
       throw error;

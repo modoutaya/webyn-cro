@@ -99,7 +99,6 @@ export const ERROR_COPY: Record<ErrorCode | "NETWORK" | "UNEXPECTED_RESPONSE", s
   LLM_REFUSED: "L'analyse a été refusée par le modèle pour cette page.",
   LLM_INCOMPLETE: "L'analyse n'a pas pu aller au bout. Réessayez.",
   LLM_ERROR: "L'analyse a échoué. Réessayez dans un instant.",
-  CONFIG_ERROR: "Le service n'est pas configuré (clé ou modèle manquant).",
   BUSY: "Trop d'analyses sont en cours. Réessayez dans un instant.",
   BAD_REQUEST: "La requête n'est pas valide.",
   INTERNAL_ERROR: "Une erreur inattendue s'est produite.",

@@ -1,9 +1,9 @@
 import { once } from "node:events";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
-import { chromium, type Browser } from "playwright";
+import { chromium, errors, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { capturePage } from "./capture";
+import { CaptureError, capturePage, checkResponse, toCaptureError } from "./capture";
 
 /**
  * Browser-based tests. They run wherever Chromium is available (the api Docker image) and are
@@ -201,4 +201,65 @@ describe.skipIf(!browser)("capturePage", () => {
     const snapshot = await capture("/fade-in");
     expect(snapshot.blocks.map((block) => block.text)).toEqual(["Produit", "Avis clients"]);
   }, 20_000);
+});
+
+describe("checkResponse", () => {
+  const codeOf = (status: number | null, title: string, head = "") => {
+    try {
+      checkResponse(status, title, head);
+      return "accepted";
+    } catch (error) {
+      return error instanceof CaptureError ? error.code : "other error";
+    }
+  };
+
+  it("accepts a product page", () => {
+    expect(codeOf(200, "Boxer coton bio", "Ajouter au panier")).toBe("accepted");
+    expect(codeOf(null, "Boxer coton bio")).toBe("accepted");
+  });
+
+  it("detects a challenge page from its title or text, even with HTTP 200", () => {
+    expect(codeOf(200, "Attention Required! | Cloudflare")).toBe("BOT_PROTECTED");
+    expect(codeOf(200, "", "Vérifiez que vous êtes humain")).toBe("BOT_PROTECTED");
+  });
+
+  it("treats 403 and 429 as bot protection", () => {
+    expect(codeOf(403, "Boxer")).toBe("BOT_PROTECTED");
+    expect(codeOf(429, "Boxer")).toBe("BOT_PROTECTED");
+  });
+
+  it("refuses other HTTP errors with CAPTURE_FAILED", () => {
+    expect(codeOf(404, "Page introuvable")).toBe("CAPTURE_FAILED");
+    expect(codeOf(500, "Erreur")).toBe("CAPTURE_FAILED");
+  });
+});
+
+describe("toCaptureError", () => {
+  it("keeps an error the capture already named", () => {
+    const named = new CaptureError("BLOCKED_URL", "Address refused");
+    expect(toCaptureError(named, true)).toBe(named);
+  });
+
+  it("reports any failure after the total deadline as TIMEOUT", () => {
+    const error = toCaptureError(
+      new Error("Target page, context or browser has been closed"),
+      true,
+    );
+    expect(error.code).toBe("TIMEOUT");
+    expect(error.message).toBe("Capture exceeded its total time budget");
+  });
+
+  it("reports a Playwright timeout as TIMEOUT", () => {
+    const error = toCaptureError(new errors.TimeoutError("page.goto: Timeout 30000ms"), false);
+    expect(error.code).toBe("TIMEOUT");
+    expect(error.message).toBe("Page took too long to load");
+  });
+
+  it("reports anything else as CAPTURE_FAILED, with the first line of its message", () => {
+    const cause = new Error("net::ERR_NAME_NOT_RESOLVED\nCall log: ...");
+    const error = toCaptureError(cause, false);
+    expect(error.code).toBe("CAPTURE_FAILED");
+    expect(error.message).toBe("Could not load page: net::ERR_NAME_NOT_RESOLVED");
+    expect(error.cause).toBe(cause);
+  });
 });

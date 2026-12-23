@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { AnalysisError } from "./analysis/analyze";
 import { buildApp } from "./app";
 import { loadConfig } from "./config";
-import { createConfiguredGenerator, createOpenAiClient } from "./wiring";
+import { createOpenAiClient } from "./wiring";
 
 const result: AnalysisResult = {
   page: {
@@ -39,18 +39,6 @@ describe("API", () => {
     expect(response.json()).toEqual({ status: "ok" });
   });
 
-  it("POST /analyses returns the analysis result", async () => {
-    analyze.mockResolvedValueOnce(result);
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual(result);
-    expect(analyze).toHaveBeenLastCalledWith("https://shop.example/p", undefined);
-  });
-
   /** Events of a server-sent event stream: [event, data]. */
   const eventsOf = (payload: string) =>
     payload
@@ -64,7 +52,6 @@ describe("API", () => {
     app.inject({
       method: "POST",
       url: "/analyses",
-      headers: { accept: "text/event-stream" },
       payload,
     });
 
@@ -81,6 +68,7 @@ describe("API", () => {
       ["progress", { step: "reading", detail: "Avis clients" }],
       ["result", result],
     ]);
+    expect(analyze).toHaveBeenLastCalledWith("https://shop.example/p", expect.any(Function));
   });
 
   it("POST /analyses streams an error event with the public message only", async () => {
@@ -93,6 +81,20 @@ describe("API", () => {
     const unexpected = await stream({ url: "https://shop.example/p" });
     expect(eventsOf(unexpected.payload)).toEqual([
       ["error", { error: { code: "INTERNAL_ERROR", message: "Internal server error" } }],
+    ]);
+  });
+
+  it("POST /analyses never streams internal error details", async () => {
+    analyze.mockRejectedValueOnce(
+      new AnalysisError(
+        "LLM_ERROR",
+        "Model call failed: 401 Incorrect API key provided: sk-proj-abcd",
+      ),
+    );
+    const response = await stream({ url: "https://shop.example/p" });
+    expect(response.payload).not.toContain("sk-proj");
+    expect(eventsOf(response.payload)).toEqual([
+      ["error", { error: { code: "LLM_ERROR", message: "The analysis failed" } }],
     ]);
   });
 
@@ -113,52 +115,6 @@ describe("API", () => {
     expect(analyze).not.toHaveBeenCalled();
   });
 
-  it("POST /analyses maps an analysis error to its HTTP status and code", async () => {
-    analyze.mockRejectedValueOnce(new AnalysisError("TIMEOUT", "Page took too long to load"));
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(504);
-    expect(response.json()).toEqual({
-      error: { code: "TIMEOUT", message: "The page took too long to load" },
-    });
-  });
-
-  it("POST /analyses never returns internal error details", async () => {
-    analyze.mockRejectedValueOnce(
-      new AnalysisError(
-        "LLM_ERROR",
-        "Model call failed: 401 Incorrect API key provided: sk-proj-abcd",
-      ),
-    );
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(502);
-    expect(response.body).not.toContain("sk-proj");
-    expect(response.json()).toEqual({
-      error: { code: "LLM_ERROR", message: "The analysis failed" },
-    });
-  });
-
-  it("POST /analyses hides unexpected errors behind a 500", async () => {
-    analyze.mockRejectedValueOnce(new TypeError("secret internal detail"));
-    const response = await app.inject({
-      method: "POST",
-      url: "/analyses",
-      payload: { url: "https://shop.example/p" },
-    });
-    expect(response.statusCode).toBe(500);
-    expect(response.body).not.toContain("secret internal detail");
-    expect(response.json()).toEqual({
-      error: { code: "INTERNAL_ERROR", message: "Internal server error" },
-    });
-  });
-
   it("POST /analyses answers malformed JSON with BAD_REQUEST", async () => {
     const response = await app.inject({
       method: "POST",
@@ -171,26 +127,26 @@ describe("API", () => {
   });
 });
 
-describe("createConfiguredGenerator", () => {
-  it.each([
-    [{ OPENAI_API_KEY: "key" }, "LLM_MODEL_ANALYST"],
-    [{ LLM_MODEL_ANALYST: "model-x" }, "OPENAI_API_KEY"],
-  ])("turns missing configuration %j into CONFIG_ERROR naming %s", async (env, variable) => {
-    const generate = createConfiguredGenerator(loadConfig(env));
-    const call = generate({} as never);
-    await expect(call).rejects.toBeInstanceOf(AnalysisError);
-    await expect(call).rejects.toMatchObject({ code: "CONFIG_ERROR" });
-    await expect(call).rejects.toThrow(variable);
-  });
-});
+/** The variables the server does not start without. */
+const required = {
+  OPENAI_API_KEY: "key",
+  LLM_MODEL_ANALYST: "model-a",
+  LLM_MODEL_VERIFIER: "model-v",
+};
 
 describe("loadConfig", () => {
-  it("treats an empty variable as missing", () => {
-    expect(loadConfig({ OPENAI_API_KEY: "" }).OPENAI_API_KEY).toBeUndefined();
+  it.each(Object.keys(required))("refuses a missing or empty %s, naming it", (variable) => {
+    expect(() => loadConfig({ ...required, [variable]: undefined })).toThrow(variable);
+    expect(() => loadConfig({ ...required, [variable]: "" })).toThrow(variable);
   });
 
   it("ignores variables it no longer reads, so an older .env still starts", () => {
-    const config = loadConfig({ LLM_PROVIDER: "openai", LLM_MODEL_FAST: "x", NODE_ENV: "dev" });
+    const config = loadConfig({
+      ...required,
+      LLM_PROVIDER: "openai",
+      LLM_MODEL_FAST: "x",
+      NODE_ENV: "dev",
+    });
     expect(config).not.toHaveProperty("LLM_PROVIDER");
     expect(config).not.toHaveProperty("LLM_MODEL_FAST");
     expect(config).not.toHaveProperty("NODE_ENV");
@@ -199,7 +155,7 @@ describe("loadConfig", () => {
 
 describe("createOpenAiClient", () => {
   it("applies explicit timeout and retry bounds instead of the SDK defaults", () => {
-    const client = createOpenAiClient("key", loadConfig({}));
+    const client = createOpenAiClient("key", loadConfig(required));
     expect(client.timeout).toBe(120_000);
     expect(client.maxRetries).toBe(1);
   });

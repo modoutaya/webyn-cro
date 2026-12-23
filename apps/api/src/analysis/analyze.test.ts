@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CaptureError, type PageSnapshot } from "../capture/capture";
 import { LlmError } from "../llm/openai";
 import type { Verify } from "../llm/verifier";
-import { AnalysisError, createAnalyzer, limitConcurrency } from "./analyze";
+import { createAnalyzer, limitConcurrency } from "./analyze";
 
 const snapshot: PageSnapshot = {
   requestedUrl: "https://shop.example/p",
@@ -184,7 +184,7 @@ describe("createAnalyzer", () => {
     });
   });
 
-  it("maps a capture timeout to TIMEOUT (HTTP 504)", async () => {
+  it("maps a capture timeout to TIMEOUT", async () => {
     const analyze = createAnalyzer({
       verify: keepAll,
       capture: vi.fn().mockRejectedValue(new CaptureError("TIMEOUT", "too slow")),
@@ -192,7 +192,6 @@ describe("createAnalyzer", () => {
     });
     await expect(analyze("https://shop.example/p")).rejects.toMatchObject({
       code: "TIMEOUT",
-      httpStatus: 504,
     });
   });
 
@@ -215,19 +214,6 @@ describe("createAnalyzer", () => {
     });
     await expect(analyze("https://shop.example/p")).rejects.toMatchObject({
       code: "LLM_REFUSED",
-      httpStatus: 502,
-    });
-  });
-
-  it("propagates a configuration error unchanged", async () => {
-    const analyze = createAnalyzer({
-      verify: keepAll,
-      capture: vi.fn().mockResolvedValue(snapshot),
-      generate: vi.fn().mockRejectedValue(new AnalysisError("CONFIG_ERROR", "missing key")),
-    });
-    await expect(analyze("https://shop.example/p")).rejects.toMatchObject({
-      code: "CONFIG_ERROR",
-      httpStatus: 503,
     });
   });
 
@@ -254,7 +240,6 @@ describe("limitConcurrency", () => {
     const first = limited("https://shop.example/a");
     await expect(limited("https://shop.example/b")).rejects.toMatchObject({
       code: "BUSY",
-      httpStatus: 429,
     });
     release();
     await first;

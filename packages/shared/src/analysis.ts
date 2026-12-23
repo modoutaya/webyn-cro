@@ -74,7 +74,6 @@ export const ErrorCode = z.enum([
   "LLM_REFUSED",
   "LLM_INCOMPLETE",
   "LLM_ERROR",
-  "CONFIG_ERROR",
   "BUSY",
   "BAD_REQUEST",
   "INTERNAL_ERROR",

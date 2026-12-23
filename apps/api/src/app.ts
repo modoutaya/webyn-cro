@@ -30,7 +30,6 @@ const PUBLIC_MESSAGES: Record<ErrorCode, string> = {
   LLM_REFUSED: "The model refused to analyze this page",
   LLM_INCOMPLETE: "The model response was incomplete",
   LLM_ERROR: "The analysis failed",
-  CONFIG_ERROR: "The service is not configured",
   BUSY: "Too many analyses are running, retry shortly",
   BAD_REQUEST: "Malformed request",
   INTERNAL_ERROR: "Internal server error",
@@ -69,8 +68,8 @@ export function buildApp(config: Pick<Config, "LOG_LEVEL">, deps: AppDeps): Fast
   const run = async (
     request: FastifyRequest,
     url: string,
-    onProgress?: (progress: AnalysisProgress) => void,
-  ): Promise<{ result: AnalysisResult } | { status: number; body: ApiError }> => {
+    onProgress: (progress: AnalysisProgress) => void,
+  ): Promise<{ result: AnalysisResult } | { body: ApiError }> => {
     try {
       const result = await deps.analyze(url, onProgress);
       request.log.info(
@@ -86,17 +85,16 @@ export function buildApp(config: Pick<Config, "LOG_LEVEL">, deps: AppDeps): Fast
     } catch (error) {
       if (error instanceof AnalysisError) {
         request.log.warn({ url: safeUrl(url), code: error.code, err: error }, "analysis failed");
-        return { status: error.httpStatus, body: errorBody(error.code) };
+        return { body: errorBody(error.code) };
       }
       request.log.error({ url: safeUrl(url), err: error }, "unexpected error");
-      return { status: 500, body: errorBody("INTERNAL_ERROR") };
+      return { body: errorBody("INTERNAL_ERROR") };
     }
   };
 
   /**
-   * One analysis. With "Accept: text/event-stream", the response is a stream of server-sent
-   * events: "progress" events while it runs, then one "result" or "error" event. Otherwise, the
-   * JSON result (or error) once it is done.
+   * One analysis, streamed as server-sent events: "progress" events while it runs, then one
+   * "result" or "error" event. An invalid URL is refused with a JSON error before the stream starts.
    */
   app.post("/analyses", async (request, reply) => {
     const parsed = AnalyzeRequest.safeParse(request.body);
@@ -104,11 +102,6 @@ export function buildApp(config: Pick<Config, "LOG_LEVEL">, deps: AppDeps): Fast
       return reply.code(400).send(errorBody("INVALID_URL"));
     }
     const { url } = parsed.data;
-
-    if (!request.headers.accept?.includes("text/event-stream")) {
-      const outcome = await run(request, url);
-      return "result" in outcome ? outcome.result : reply.code(outcome.status).send(outcome.body);
-    }
 
     // Fastify hands the raw response over: events are written as they come. If the browser
     // leaves, the analysis still finishes (and is logged); only the writes go nowhere.
@@ -120,9 +113,14 @@ export function buildApp(config: Pick<Config, "LOG_LEVEL">, deps: AppDeps): Fast
     });
     const send = (event: string, data: unknown) =>
       reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+
     const outcome = await run(request, url, (progress) => send("progress", progress));
-    if ("result" in outcome) send("result", outcome.result);
-    else send("error", outcome.body);
+
+    if ("result" in outcome) {
+      send("result", outcome.result);
+    } else {
+      send("error", outcome.body);
+    }
     reply.raw.end();
   });
 
